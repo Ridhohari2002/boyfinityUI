@@ -8,21 +8,24 @@ Read this before touching any script. The short version: **boyfinityUI is a UI l
 
 ## 1. What boyfinityUI is
 
-- A Roblox UI library built on Obsidian (MIT).
+- A Roblox UI library. Own renderer, API modeled after Obsidian (MIT) and LinoriaLib.
 - Loader: `init.lua`, which fetches `Library.lua` from the same repo.
-- API shape: `Window → Tab → Groupbox → Element`, modeled after LinoriaLib.
+- API shape: `Window → Tab → Groupbox → Element`.
 - State lives in two global tables: `Boyfinity.Options` and `Boyfinity.Toggles`.
-- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes.
+- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes, built-in config save/load.
 
 Repo layout:
 
 ```
 init.lua          wrapper: themes, window, profile card
 Library.lua       renderer and element API
+Library.d.luau    type definitions — authoritative when this file is silent
 Example.lua       full demo
 docs/             documentation site
 preview/          interactive UI mockup
 ```
+
+No `addons/` folder. ThemeManager and SaveManager are gone; themes and config are first-class.
 
 Load:
 
@@ -63,12 +66,14 @@ These are not style preferences. Breaking them changes behavior.
 ```lua
 local Window = Boyfinity:CreateWindow({
     Title = "My Script",
-    Footer = "v1.0.0",
+    Footer = "v2.0.0",
     Theme = "Boyfinity",       -- or false to skip
     Size = UDim2.fromOffset(720, 600),
     Center = true,
     Resizable = true,
-    NotifySide = "Right",
+    NotifySide = "Right",      -- Left, Right, TopLeft, TopRight, BottomLeft, BottomRight
+    SidebarWidth = 216,
+    CornerRadius = 6,
 })
 ```
 
@@ -122,10 +127,95 @@ Boyfinity.Options.AimKey:GetState()    -- true while held (Hold mode)
 
 ```lua
 Boyfinity:Notify({ Title = "Loaded", Description = "Ready.", Time = 4 })
+Boyfinity:Notify("Plain string also works", 4)
 Boyfinity:SetTheme("Midnight")
 Boyfinity:Unload()
 
 local Library = Boyfinity.Library      -- alias if old code calls Library:Notify / Library:Unload
+```
+
+### Config
+
+```lua
+Boyfinity:SaveConfig("main")           -- returns ok, err
+Boyfinity:LoadConfig("main")
+
+local data = Boyfinity.Library:GetConfig()
+Boyfinity.Library:ApplyConfig(data)
+```
+
+With `writefile`: `boyfinityUI/<name>.json`. Without it: `getgenv().boyfinityUI_Configs`.
+
+### Dialogs
+
+```lua
+local Dialog = Window:AddDialog("confirm", {
+    Title = "Delete config?",
+    Description = "This cannot be undone.",
+    AutoDismiss = true,
+    OutsideClickDismiss = true,
+    FooterButtons = {
+        Cancel = { Title = "Cancel" },
+        Delete = { Title = "Delete", Variant = "Primary", Order = 2, Callback = function() end },
+    },
+})
+```
+
+Dialogs inherit every Groupbox method, so `Dialog:AddToggle` / `AddLabel` / `AddInput` work. Also `Dialog:Dismiss()`, `Dialog:Close()`, `Window.Dialogs["confirm"]`, `Library.Dialogues`.
+
+### Loading screen
+
+```lua
+local Loading = Library:CreateLoading({ Title = "My Script", TotalSteps = 3 })
+Loading:SetMessage("Loading modules...")
+Loading:SetDescription("step 1 of 3")
+Loading:SetCurrentStep(1)
+
+-- error state
+Loading:ShowErrorPage(true)
+Loading:SetErrorMessage("Key expired.")
+Loading:SetErrorButtons({ { Title = "Retry", Variant = "Primary", Callback = function() end } })
+
+Loading:Finish()   -- or Loading:Destroy()
+```
+
+### Overlays
+
+```lua
+local Watermark = Library:AddDraggableLabel("My Script", "user", "Left")
+Watermark:SetText("fps 60")
+Watermark:SetVisible(false)
+
+Library:AddDraggableButton("Copy link", function() end, "copy")
+local Frame, Container = Library:AddDraggableMenu("Menu")
+```
+
+### Key system tab and warnings
+
+```lua
+local KeyTab = Window:AddKeyTab("Key System", "key")
+KeyTab:AddKeyBox(function(key) return key == "expected" end)
+
+Tab:UpdateWarningBox({ Title = "Note", Text = "Use at your own risk." })
+Tab:UpdateWarningBox({ Visible = false })
+```
+
+### Keybind menu
+
+```lua
+Library.KeybindMenu:SetVisible(true)
+Library.KeybindMenu:SetCollapsed(false)
+Library.KeybindMenu:ToggleCollapsed()
+Library.KeybindMenu:SetVisibilityControl(true)
+```
+
+### Cursor
+
+```lua
+Library.ShowCustomCursor = true        -- crosshair replaces the system cursor
+Library.Cursor:ChangeCrossColor(Color3.fromRGB(255, 255, 255))
+Library.Cursor:ChangeIcon("crosshair")
+Library.Cursor:ResetCursor()
 ```
 
 ### Profile card (optional)
@@ -414,7 +504,13 @@ end
 
 **Icons.** Lucide names (`"user"`, `"eye"`, `"settings"`) or asset ids both work.
 
-**Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Call `Boyfinity:SaveConfig(name)` / `Boyfinity:LoadConfig(name)`, or leave the old config code disabled and note it.
+**Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Call `Boyfinity:SaveConfig(name)` / `Boyfinity:LoadConfig(name)`, or leave the old config code disabled and note it. `Library:GetConfig()` / `Library:ApplyConfig(data)` exist when the script needs the raw table.
+
+**Themes live on the wrapper, not the core.** `Boyfinity:SetTheme("Midnight")` or `Boyfinity:SetTheme({ AccentColor = Color3.fromRGB(255, 0, 0) })`. `Library:SetTheme` does not exist. Presets: `Boyfinity`, `Midnight`, `Sakura`, `Mint`. Sidebar, content, and muted colors are derived from the five base values.
+
+**Profile card is opt-in per window.** `Window.ProfileBar` is always present after `CreateWindow`; call `Profile:SetUser` to fill it. Leaving it alone shows the local player's display name and membership tier.
+
+**Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime.
 
 **Notifications.** Old `Content` becomes `Description`.
 
@@ -435,6 +531,9 @@ end
 - [ ] Notifications still appear with the same text.
 - [ ] The logic block diff is empty, or contains only UI value reads.
 - [ ] Script runs: window opens, tabs render, every element responds.
+- [ ] No `addons/` fetch, no `ThemeManager` / `SaveManager` calls remain.
+- [ ] Config goes through `Boyfinity:SaveConfig` / `LoadConfig`, not a stub.
+- [ ] Themes applied with `Boyfinity:SetTheme`, never `Library:SetTheme`.
 - [ ] Unload works and leaves no UI behind.
 - [ ] Mobile: touch targets work; the window is not clipped.
 
@@ -466,5 +565,6 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 - Do not add `OnChanged` handlers that duplicate the same callback.
 - Do not move logic into UI callbacks or vice versa.
 - Do not add theme/profile-card code unless the user asked for it.
+- Do not fetch `addons/*` or call `Library:SetTheme`. Neither exists in this version.
 - Do not remove old code "because it looks unused" without checking keybinds and configs.
 - Do not reformat the whole file. Keep the diff narrow.

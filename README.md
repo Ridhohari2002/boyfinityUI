@@ -82,6 +82,16 @@ boyfinityUI/
 
 Open `preview/index.html` in a browser to click through the UI. Open `docs/index.html` for the documentation site. Both are static files, no build step.
 
+## Website and Vercel
+
+The repo root is a static site:
+
+- `/` landing page
+- `/docs` documentation, clean URLs on Vercel (`/docs/profile-bar`)
+- `/preview` interactive preview
+
+To deploy: import this repo on Vercel, framework preset **Other**, no build command, output directory `.`. `vercel.json` rewrites `/docs/:path*` to the docs app. On GitHub Pages the docs fall back to hash routes automatically.
+
 ## Credits
 
 - Obsidian by deividcomsono, MIT. The full license is in `LICENSE`.

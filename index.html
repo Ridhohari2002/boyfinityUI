@@ -1,24 +1,558 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<title>boyfinityUI</title>
-<meta http-equiv="refresh" content="0; url=./docs/">
-<script>location.replace('./docs/');</script>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>boyfinityUI — Roblox UI library</title>
+<meta name="description" content="A dark Roblox UI library with a built-in profile card, name sensor, tier tag, and theme presets. Built on Obsidian." />
 <style>
-  html, body { height: 100%; margin: 0; }
+  :root {
+    --accent: #8b5cf6;
+    --accent-soft: rgba(139, 92, 246, 0.12);
+    --bg: #08080c;
+    --panel: #0e0e14;
+    --line: #23232f;
+    --text: #e9e9f1;
+    --muted: #8b8b9c;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
   body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg { display: block; }
+
+  .wrap { width: min(1120px, calc(100% - 40px)); margin: 0 auto; }
+
+  /* nav */
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 0 22px;
+    background: rgba(8, 8, 12, 0.82);
+    backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.2px; }
+
+  .logo {
+    width: 27px;
+    height: 27px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), #38bdf8);
     display: grid;
     place-items: center;
-    background: #08080c;
-    color: #e9e9f1;
-    font-family: "Cascadia Code", Consolas, monospace;
-    font-size: 13px;
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
   }
-  a { color: #8b5cf6; }
+
+  .brand .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.6px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 2px 5px;
+  }
+
+  .nav-links { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+
+  .nav-links a {
+    padding: 6px 10px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .nav-links a:hover { color: var(--text); background: rgba(255, 255, 255, 0.04); }
+
+  .nav-links a.cta {
+    color: var(--text);
+    border: 1px solid var(--line);
+    margin-left: 6px;
+  }
+
+  .nav-links a.cta:hover { border-color: var(--accent); }
+
+  /* hero */
+  .hero {
+    position: relative;
+    padding: 84px 0 64px;
+    overflow: hidden;
+  }
+
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: -200px 0 auto;
+    height: 620px;
+    background:
+      radial-gradient(600px 340px at 22% 30%, rgba(139, 92, 246, 0.2), transparent 65%),
+      radial-gradient(500px 320px at 78% 18%, rgba(56, 189, 248, 0.12), transparent 65%);
+    pointer-events: none;
+  }
+
+  .hero .wrap {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr);
+    gap: 48px;
+    align-items: center;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    background: rgba(14, 14, 20, 0.7);
+    border-radius: 999px;
+    padding: 5px 11px;
+    margin-bottom: 20px;
+  }
+
+  .eyebrow .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+  }
+
+  h1 {
+    font-size: clamp(38px, 5vw, 56px);
+    line-height: 1.04;
+    letter-spacing: -2px;
+    font-weight: 700;
+    margin-bottom: 16px;
+  }
+
+  h1 .accent {
+    background: linear-gradient(100deg, var(--accent), #38bdf8);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .hero p {
+    color: var(--muted);
+    font-size: 15.5px;
+    max-width: 460px;
+    margin-bottom: 26px;
+  }
+
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 22px; }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 16px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--line);
+    transition: border-color 0.15s, background 0.15s, transform 0.15s;
+  }
+
+  .btn svg { width: 14px; height: 14px; }
+
+  .btn.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  .btn.primary:hover { background: #7c4cf0; border-color: #7c4cf0; }
+
+  .btn:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .meta span { display: inline-flex; align-items: center; gap: 6px; }
+
+  .meta svg { width: 11px; height: 11px; opacity: 0.7; }
+
+  .shot {
+    position: relative;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    box-shadow:
+      0 40px 90px rgba(0, 0, 0, 0.6),
+      0 0 0 1px rgba(0, 0, 0, 0.4),
+      0 0 80px rgba(139, 92, 246, 0.1);
+    overflow: hidden;
+  }
+
+  .shot img { display: block; width: 100%; height: auto; }
+
+  /* sections */
+  section { padding: 58px 0; border-top: 1px solid var(--line); }
+
+  .section-head { margin-bottom: 26px; }
+
+  .kicker {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 8px;
+  }
+
+  h2 {
+    font-size: 26px;
+    letter-spacing: -0.7px;
+    font-weight: 650;
+    margin-bottom: 8px;
+  }
+
+  .sub { color: var(--muted); max-width: 560px; font-size: 14px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .card {
+    border: 1px solid var(--line);
+    background: linear-gradient(180deg, rgba(18, 18, 26, 0.8), rgba(10, 10, 14, 0.8));
+    border-radius: 7px;
+    padding: 18px 16px;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+
+  .card:hover { border-color: rgba(139, 92, 246, 0.5); transform: translateY(-2px); }
+
+  .card .icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    display: grid;
+    place-items: center;
+    margin-bottom: 12px;
+  }
+
+  .card .icon svg { width: 15px; height: 15px; }
+
+  .card h3 { font-size: 13px; font-weight: 600; margin-bottom: 5px; }
+  .card p { font-size: 12px; color: var(--muted); line-height: 1.6; }
+
+  /* code */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+    gap: 40px;
+    align-items: center;
+  }
+
+  .checks { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+
+  .checks li {
+    display: flex;
+    gap: 9px;
+    font-size: 13px;
+    color: #c9c9d6;
+  }
+
+  .checks svg { width: 14px; height: 14px; color: var(--accent); flex: 0 0 auto; margin-top: 3px; }
+
+  pre {
+    position: relative;
+    background: #0b0b11;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 18px;
+    overflow-x: auto;
+  }
+
+  pre code {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.75;
+    color: #d6d6e4;
+    white-space: pre;
+  }
+
+  pre .copy {
+    position: absolute;
+    top: 9px;
+    right: 9px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 3px 7px;
+    background: var(--panel);
+  }
+
+  pre .copy:hover { color: var(--text); border-color: var(--accent); }
+
+  .tok-k { color: #c4b5fd; }
+  .tok-s { color: #86efac; }
+  .tok-f { color: #7dd3fc; }
+  .tok-c { color: #6b6b7d; }
+
+  /* footer */
+  footer {
+    border-top: 1px solid var(--line);
+    padding: 26px 0 40px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  footer .wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  footer .right { margin-left: auto; display: flex; gap: 14px; }
+  footer a:hover { color: var(--text); }
+
+  @media (max-width: 900px) {
+    .hero .wrap, .split { grid-template-columns: 1fr; }
+    .hero { padding-top: 56px; }
+    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nav-links a:not(.cta):not(.docs) { display: none; }
+  }
+
+  @media (max-width: 560px) {
+    .grid { grid-template-columns: 1fr; }
+    .nav { gap: 10px; padding: 0 14px; }
+    .brand .tag { display: none; }
+    .wrap { width: calc(100% - 28px); }
+    h1 { letter-spacing: -1.2px; }
+  }
 </style>
 </head>
 <body>
-<a href="./docs/">boyfinityUI docs</a>
+
+<nav class="nav">
+  <a class="brand" href="./">
+    <span class="logo">b</span>
+    boyfinityUI
+    <span class="tag">v1.0.0</span>
+  </a>
+
+  <div class="nav-links">
+    <a class="docs" href="./docs/">Docs</a>
+    <a href="./preview/">Preview</a>
+    <a href="https://github.com/Ridhohari2002/boyfinityUI" target="_blank" rel="noreferrer">GitHub</a>
+    <a class="cta" href="./docs/getting-started">Get started</a>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div>
+      <div class="eyebrow"><span class="dot"></span> Roblox UI library · Luau</div>
+
+      <h1>boyfinity<span class="accent">UI</span></h1>
+
+      <p>A dark interface library with a persistent profile card, a one-click name sensor, tier tags, and four themes. Built on Obsidian, so every element you already know still works.</p>
+
+      <div class="actions">
+        <a class="btn primary" href="./docs/getting-started">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+          Read the docs
+        </a>
+        <a class="btn" href="./preview/">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          Live preview
+        </a>
+      </div>
+
+      <div class="meta">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg> MIT licensed</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></svg> Luau · executor ready</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20"/></svg> Obsidian core</span>
+      </div>
+    </div>
+
+    <div class="shot">
+      <img src="./assets/hero.png" alt="boyfinityUI window with profile card, tier tag, and name sensor" />
+    </div>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">What you get</div>
+      <h2>Identity that lives in the UI</h2>
+      <p class="sub">Four additions on top of a complete element library. No settings tab required.</p>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></div>
+        <h3>Profile card</h3>
+        <p>Avatar, username, and tier pinned to the bottom of the sidebar.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg></div>
+        <h3>Name sensor</h3>
+        <p>One eye button masks names everywhere. Your renderer subscribes.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 8 4 3 5-7 5 7 4-3-2 11H5L3 8Z"/></svg></div>
+        <h3>Tier tag</h3>
+        <p>Gold PREMIUM or gray FREE, set from your key system.</p>
+      </div>
+
+      <div class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18"/></svg></div>
+        <h3>Themes</h3>
+        <p>Boyfinity, Midnight, Sakura, Mint. Custom palettes in one call.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap split">
+    <div>
+      <div class="kicker">Install</div>
+      <h2>Three lines to a window</h2>
+      <p class="sub">The loader pulls the core and addons from the repo. No build step, no dependencies.</p>
+
+      <ul class="checks">
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg> Tabs, groupboxes, tabboxes</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg> Toggles, sliders, dropdowns, keybinds, color pickers</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg> SaveManager and ThemeManager included</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg> Mobile and PC, resizable, searchable</li>
+      </ul>
+    </div>
+
+    <div>
+      <pre><code><span class="tok-c">-- load boyfinityUI</span>
+<span class="tok-k">local</span> REPO = <span class="tok-s">"https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"</span>
+<span class="tok-k">local</span> Boyfinity = loadstring(game:<span class="tok-f">HttpGet</span>(REPO .. <span class="tok-s">"init.lua"</span>))()
+
+<span class="tok-k">local</span> Window = Boyfinity:<span class="tok-f">CreateWindow</span>({
+    Title = <span class="tok-s">"boyfinityUI"</span>,
+    Theme = <span class="tok-s">"Boyfinity"</span>,
+})
+
+<span class="tok-k">local</span> Tab = Window:<span class="tok-f">AddTab</span>(<span class="tok-s">"Main"</span>, <span class="tok-s">"user"</span>)
+<span class="tok-k">local</span> Box = Tab:<span class="tok-f">AddGroupbox</span>({ Side = <span class="tok-s">"Left"</span>, Name = <span class="tok-s">"General"</span> })
+
+Box:<span class="tok-f">AddToggle</span>(<span class="tok-s">"Enabled"</span>, { Text = <span class="tok-s">"Enable feature"</span> })</code><button class="copy" id="copy-install">copy</button></pre>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="section-head">
+      <div class="kicker">Documentation</div>
+      <h2>Everything documented</h2>
+      <p class="sub">Window options, every element, the profile card API, themes, and both addons. Same structure as the library.</p>
+    </div>
+
+    <div class="grid">
+      <a class="card" href="./docs/structure">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg></div>
+        <h3>Structure</h3>
+        <p>Window, tab, groupbox, element.</p>
+      </a>
+
+      <a class="card" href="./docs/elements">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg></div>
+        <h3>Elements</h3>
+        <p>Every control with options and callbacks.</p>
+      </a>
+
+      <a class="card" href="./docs/profile-bar">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg></div>
+        <h3>Profile bar</h3>
+        <p>SetUser, tier, and the name sensor.</p>
+      </a>
+
+      <a class="card" href="./docs/themes">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18"/></svg></div>
+        <h3>Themes</h3>
+        <p>Presets and custom palettes.</p>
+      </a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>boyfinityUI v1.0.0</span>
+    <span>built on Obsidian (MIT) by deividcomsono</span>
+    <div class="right">
+      <a href="./docs/">Docs</a>
+      <a href="./preview/">Preview</a>
+      <a href="https://github.com/Ridhohari2002/boyfinityUI" target="_blank" rel="noreferrer">GitHub</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('copy-install').addEventListener('click', (event) => {
+    const code = event.currentTarget.parentElement.querySelector('code').innerText;
+    navigator.clipboard.writeText(code).then(() => {
+      event.currentTarget.textContent = 'copied';
+      setTimeout(() => (event.currentTarget.textContent = 'copy'), 1400);
+    });
+  });
+
+  // GitHub Pages has no rewrites, so docs links fall back to hash routes there.
+  if (location.hostname.endsWith('github.io')) {
+    document.querySelectorAll('a[href^="./docs/"]').forEach((link) => {
+      const slug = link.getAttribute('href').split('/')[2];
+      if (slug) link.href = './docs/#/' + slug;
+    });
+  }
+</script>
 </body>
 </html>

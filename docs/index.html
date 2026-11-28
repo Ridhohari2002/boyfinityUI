@@ -490,9 +490,9 @@
   </a>
 
   <nav class="top-links">
-    <a href="#/getting-started" class="active">Documentation</a>
-    <a href="../preview/index.html">Preview</a>
-    <a href="#/themes">Themes</a>
+    <a href="#/getting-started" class="active" data-docs-home>Documentation</a>
+    <a href="../preview/index.html" data-preview-link>Preview</a>
+    <a href="#/themes" data-docs-page="themes">Themes</a>
   </nav>
 
   <div class="top-search">
@@ -1281,6 +1281,29 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
   const pagerEl = document.getElementById('pager');
   const searchEl = document.getElementById('search');
 
+  const useHash = location.protocol === 'file:' || location.hostname.endsWith('github.io');
+  const BASE = location.hostname.endsWith('github.io') ? '/boyfinityUI' : '';
+
+  function hrefFor(slug) {
+    return useHash ? `#/${slug}` : `${BASE}/docs/${slug}`;
+  }
+
+  function currentSlug() {
+    if (location.hash.startsWith('#/')) {
+      const fromHash = location.hash.slice(2).replace(/\/$/, '');
+      if (pages[fromHash]) return fromHash;
+    }
+
+    const match = location.pathname.match(/\/docs\/([^/]+)\/?$/);
+    if (match && pages[match[1]]) return match[1];
+
+    return 'getting-started';
+  }
+
+  document.querySelector('[data-docs-home]').href = useHash ? '#/getting-started' : `${BASE}/docs`;
+  document.querySelector('[data-preview-link]').href = `${BASE}/preview`;
+  document.querySelector('[data-docs-page]').href = hrefFor('themes');
+
   function buildNav() {
     let html = '';
     let lastGroup = '';
@@ -1292,7 +1315,7 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
         html += `<div class="nav-group"><div class="nav-label">${page.group}</div>`;
         lastGroup = page.group;
       }
-      html += `<a class="nav-link" data-slug="${slug}" href="#/${slug}">${page.title}${page.badge ? `<span class="new">${page.badge}</span>` : ''}</a>`;
+      html += `<a class="nav-link" data-slug="${slug}" href="${hrefFor(slug)}">${page.title}${page.badge ? `<span class="new">${page.badge}</span>` : ''}</a>`;
     });
 
     if (lastGroup) html += '</div>';
@@ -1305,7 +1328,7 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
   }
 
   function render() {
-    const slug = slugFromHash();
+    const slug = currentSlug();
     const page = pages[slug];
     const index = order.indexOf(slug);
 
@@ -1346,8 +1369,8 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
     const prev = order[index - 1];
     const next = order[index + 1];
     pagerEl.innerHTML = `
-      ${prev ? `<a class="prev" href="#/${prev}"><span class="dir">Previous</span><span class="name">${pages[prev].title}</span></a>` : '<span></span>'}
-      ${next ? `<a class="next" href="#/${next}"><span class="dir">Next</span><span class="name">${pages[next].title}</span></a>` : ''}
+      ${prev ? `<a class="prev" data-slug="${prev}" href="${hrefFor(prev)}"><span class="dir">Previous</span><span class="name">${pages[prev].title}</span></a>` : '<span></span>'}
+      ${next ? `<a class="next" data-slug="${next}" href="${hrefFor(next)}"><span class="dir">Next</span><span class="name">${pages[next].title}</span></a>` : ''}
     `;
 
     // active toc on scroll
@@ -1413,7 +1436,21 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
     document.getElementById('sidebar').classList.toggle('open');
   });
 
-  window.addEventListener('hashchange', render);
+  document.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-slug]');
+    if (!link || useHash) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+
+    event.preventDefault();
+    history.pushState({ slug: link.dataset.slug }, '', hrefFor(link.dataset.slug));
+    render();
+  });
+
+  window.addEventListener('hashchange', () => {
+    if (location.hash.startsWith('#/')) render();
+  });
+
+  window.addEventListener('popstate', render);
 
   buildNav();
   render();

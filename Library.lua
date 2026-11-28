@@ -31,6 +31,10 @@ local Library = {
     IsMobile = UserInputService.TouchEnabled and not UserInputService.MouseEnabled,
     ShowCustomCursor = false,
     OriginalMouseIconEnabled = UserInputService.MouseIconEnabled,
+    MenuKey = "RightShift",
+    WindowVisible = true,
+    DPIScale = 1,
+    KeyPickerListening = false,
 }
 
 Library.Scheme = {
@@ -710,6 +714,10 @@ UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     end
 
     Held[Name] = true
+
+    if Library.MenuKey and Name == Library.MenuKey and not Library.KeyPickerListening then
+        Library:SetWindowVisible(not Library.WindowVisible)
+    end
 
     for _, Option in Library.Options do
         if Option.Type == "KeyPicker" and Option.Value == Name and not Option.Disabled then
@@ -1786,6 +1794,7 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
 
     KeyButton.MouseButton1Click:Connect(function()
         Listening = true
+        Library.KeyPickerListening = true
         Display()
 
         local Connection
@@ -1804,6 +1813,7 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
                 return
             end
             Listening = false
+            Library.KeyPickerListening = false
             Connection:Disconnect()
             Api:SetValue(Name)
         end)
@@ -2570,13 +2580,14 @@ function Library:CreateWindow(Info)
     Bind(Main, { BackgroundColor3 = "BackgroundColor" })
 
     local Scale = New("UIScale", {
-        Scale = ViewportScale(),
+        Scale = ViewportScale() * Library.DPIScale,
         Parent = Main,
     })
+    Library.ScaleObject = Scale
     local Camera = workspace.CurrentCamera
     if Camera then
         Library:GiveSignal(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-            Scale.Scale = ViewportScale()
+            Scale.Scale = ViewportScale() * Library.DPIScale
         end))
     end
 
@@ -3717,6 +3728,77 @@ function Library:LoadConfig(Name)
     return Library:ApplyConfig(Data)
 end
 
+function Library:ExportConfig()
+    local Ok, Encoded = pcall(function()
+        return HttpService:JSONEncode(Library:GetConfig())
+    end)
+    if Ok then
+        return Encoded
+    end
+    return nil
+end
+
+function Library:ImportConfig(Encoded)
+    if typeof(Encoded) ~= "string" or Encoded == "" then
+        return false, "empty string"
+    end
+
+    local Ok, Data = pcall(function()
+        return HttpService:JSONDecode(Encoded)
+    end)
+    if not Ok then
+        return false, "invalid json"
+    end
+
+    if typeof(Data) ~= "table" then
+        return false, "invalid payload"
+    end
+
+    return Library:ApplyConfig(Data)
+end
+
+function Library:ListConfigs()
+    local Out = {}
+
+    if listfiles and isfolder then
+        if not isfolder("boyfinityUI") then
+            return Out
+        end
+        for _, Path in listfiles("boyfinityUI") do
+            local Name = tostring(Path):match("([^/\\]+)%.json$")
+            if Name then
+                table.insert(Out, Name)
+            end
+        end
+    else
+        for Name in getgenv().boyfinityUI_Configs or {} do
+            table.insert(Out, Name)
+        end
+    end
+
+    table.sort(Out)
+    return Out
+end
+
+function Library:DeleteConfig(Name)
+    if not Name then
+        return false
+    end
+
+    if delfile then
+        local Ok = pcall(delfile, ConfigPath(Name))
+        return Ok
+    end
+
+    local Configs = getgenv().boyfinityUI_Configs
+    if Configs then
+        Configs[Name] = nil
+        return true
+    end
+
+    return false
+end
+
 --// unload \\--
 
 function Library:Unload()
@@ -3900,7 +3982,29 @@ function Library:SetFont(FontValue)
 end
 
 function Library:SetDPIScale(Scale)
-    Library.DPIScale = Scale
+    Library.DPIScale = math.clamp(tonumber(Scale) or 1, 0.5, 2)
+    if Library.ScaleObject then
+        Library.ScaleObject.Scale = ViewportScale() * Library.DPIScale
+    end
+    return Library.DPIScale
+end
+
+function Library:SetMenuKey(Key)
+    Library.MenuKey = tostring(Key or "RightShift")
+    return Library.MenuKey
+end
+
+function Library:SetWindowVisible(Visible)
+    Library.WindowVisible = Visible ~= false
+    local Window = Library.Window
+    if Window and Window.MainFrame then
+        Window.MainFrame.Visible = Library.WindowVisible
+    end
+    return Library.WindowVisible
+end
+
+function Library:ToggleWindow()
+    return Library:SetWindowVisible(not Library.WindowVisible)
 end
 
 function Library:SetIconModule(Module)

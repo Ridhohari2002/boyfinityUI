@@ -98,6 +98,26 @@ function Boyfinity:SetTheme(Theme)
     end
 end
 
+function Boyfinity:SetAccent(Color)
+    if typeof(Color) ~= "Color3" then
+        return
+    end
+    Library.Scheme.AccentColor = Color
+    Library:UpdateColorsUsingRegistry()
+
+    local Active = Library.Window and Library.Window.ActiveTab
+    if Active then
+        if Active.Highlight then
+            Active.Highlight.BackgroundColor3 = Color
+        end
+        if Active.Indicator then
+            Active.Indicator.BackgroundColor3 = Color
+        end
+    end
+end
+
+Boyfinity.ThemeNames = { "Boyfinity", "Midnight", "Sakura", "Mint" }
+
 --// small builders \\--
 
 local function New(ClassName, Properties, Parent)
@@ -503,6 +523,38 @@ end
 
 function Boyfinity:SetCustomCursor(Enabled)
     return Library:SetCustomCursor(Enabled)
+end
+
+function Boyfinity:SetDPIScale(Scale)
+    return Library:SetDPIScale(Scale)
+end
+
+function Boyfinity:SetMenuKey(Key)
+    return Library:SetMenuKey(Key)
+end
+
+function Boyfinity:SetWindowVisible(Visible)
+    return Library:SetWindowVisible(Visible)
+end
+
+function Boyfinity:ToggleWindow()
+    return Library:ToggleWindow()
+end
+
+function Boyfinity:ExportConfig()
+    return Library:ExportConfig()
+end
+
+function Boyfinity:ImportConfig(Encoded)
+    return Library:ImportConfig(Encoded)
+end
+
+function Boyfinity:ListConfigs()
+    return Library:ListConfigs()
+end
+
+function Boyfinity:DeleteConfig(Name)
+    return Library:DeleteConfig(Name)
 end
 
 function Boyfinity:Unload()

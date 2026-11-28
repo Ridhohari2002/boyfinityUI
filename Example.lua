@@ -4,6 +4,7 @@
 
 local Repo = getgenv().BoyfinityRepo or "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 local Boyfinity = loadstring(game:HttpGet(Repo .. "init.lua"))()
+local Library = Boyfinity.Library
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
@@ -13,16 +14,14 @@ local Window = Boyfinity:CreateWindow({
     ShowCustomCursor = true,
 })
 
+Library:SetWatermark("boyfinityUI")
+
 local CombatTab = Window:AddTab("Combat", "crosshair")
 local VisualsTab = Window:AddTab("Visuals", "eye")
 local SettingsTab = Window:AddTab("Settings", "settings")
 
 -- Combat
-local Aimbot = CombatTab:AddGroupbox({
-    Side = "Left",
-    Name = "Aimbot",
-    IconName = "crosshair",
-})
+local Aimbot = CombatTab:AddLeftGroupbox("Aimbot", "crosshair")
 
 Aimbot:AddToggle("AimbotEnabled", {
     Text = "Enable aimbot",
@@ -48,11 +47,7 @@ Aimbot:AddLabel("Aim key"):AddKeyPicker("AimbotKey", {
     Mode = "Hold",
 })
 
-local Trigger = CombatTab:AddGroupbox({
-    Side = "Right",
-    Name = "Triggerbot",
-    IconName = "mouse-pointer-click",
-})
+local Trigger = CombatTab:AddRightGroupbox("Triggerbot", "mouse-pointer-click")
 
 Trigger:AddCheckbox("TriggerEnabled", {
     Text = "Enabled",
@@ -66,11 +61,7 @@ Trigger:AddDropdown("TriggerDelay", {
 })
 
 -- Visuals
-local ESP = VisualsTab:AddGroupbox({
-    Side = "Left",
-    Name = "Player ESP",
-    IconName = "scan-eye",
-})
+local ESP = VisualsTab:AddLeftGroupbox("Player ESP", "scan-eye")
 
 ESP:AddToggle("ESPEnabled", {
     Text = "Enable ESP",
@@ -91,21 +82,6 @@ ESP:AddLabel("Box color"):AddColorPicker("ESPColor", {
     Default = Color3.fromRGB(139, 92, 246),
 })
 
-local Theme = VisualsTab:AddGroupbox({
-    Side = "Right",
-    Name = "Theme",
-    IconName = "palette",
-})
-
-Theme:AddDropdown("ThemeSelect", {
-    Text = "Accent",
-    Values = { "Boyfinity", "Midnight", "Sakura", "Mint" },
-    Default = "Boyfinity",
-    Callback = function(Value)
-        Boyfinity:SetTheme(Value)
-    end,
-})
-
 -- Profile bar: identity + name sensor
 local Profile = Window.ProfileBar
 
@@ -122,23 +98,102 @@ Profile.NameSensor:OnChanged(function(Enabled)
     })
 end)
 
--- Settings
-local Config = SettingsTab:AddGroupbox({
-    Side = "Left",
-    Name = "Config",
-    IconName = "save",
+-- Settings (required in every build)
+local MenuBox = SettingsTab:AddLeftGroupbox("Menu", "menu")
+
+MenuBox:AddButton({
+    Text = "Open keybind menu",
+    Func = function()
+        Library.KeybindMenu:SetVisible(true)
+        Library.KeybindMenu:SetCollapsed(false)
+    end,
 })
 
-Config:AddInput("ConfigName", {
-    Text = "Name",
+MenuBox:AddToggle("MenuCursor", {
+    Text = "Custom cursor",
+    Default = true,
+    Callback = function(Value)
+        Boyfinity:SetCustomCursor(Value)
+    end,
+})
+
+MenuBox:AddDropdown("MenuNotifySide", {
+    Text = "Notification side",
+    Values = { "Left", "Right" },
+    Default = "Right",
+    Callback = function(Value)
+        Library:SetNotifySide(Value)
+    end,
+})
+
+MenuBox:AddSlider("MenuDPI", {
+    Text = "DPI scale",
+    Min = 50,
+    Max = 150,
+    Default = 100,
+    Rounding = 0,
+    Suffix = "%",
+    Callback = function(Value)
+        Boyfinity:SetDPIScale(Value / 100)
+    end,
+})
+
+local MenuBind = MenuBox:AddLabel("Menu bind"):AddKeyPicker("MenuKey", {
+    Default = Library.MenuKey,
+    Mode = "Toggle",
+})
+
+MenuBind:OnChanged(function()
+    Boyfinity:SetMenuKey(MenuBind.Value)
+end)
+
+MenuBox:AddToggle("MenuWatermark", {
+    Text = "Show watermark",
+    Default = true,
+    Callback = function(Value)
+        Library:SetWatermarkVisibility(Value)
+    end,
+})
+
+local ThemesBox = SettingsTab:AddRightGroupbox("Themes", "palette")
+
+ThemesBox:AddDropdown("ThemePreset", {
+    Text = "Theme",
+    Values = Boyfinity.ThemeNames,
+    Default = "Boyfinity",
+    Callback = function(Value)
+        Boyfinity:SetTheme(Value)
+    end,
+})
+
+ThemesBox:AddLabel("Accent"):AddColorPicker("ThemeAccent", {
+    Default = Library.Scheme.AccentColor,
+    Callback = function(Color)
+        Boyfinity:SetAccent(Color)
+    end,
+})
+
+local ConfigBox = SettingsTab:AddRightGroupbox("Config", "save")
+
+ConfigBox:AddInput("ConfigName", {
+    Text = "Config name",
     Default = "default",
     Placeholder = "default",
 })
 
-Config:AddButton({
+ConfigBox:AddDropdown("ConfigList", {
+    Text = "Saved configs",
+    Values = Boyfinity:ListConfigs(),
+    Callback = function(Value)
+        Boyfinity.Options.ConfigName:SetValue(Value)
+    end,
+})
+
+ConfigBox:AddButton({
     Text = "Save config",
     Func = function()
         local Ok = Boyfinity:SaveConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
         Boyfinity:Notify({
             Title = "Config",
             Description = Ok and "Saved." or "Save failed.",
@@ -147,7 +202,7 @@ Config:AddButton({
     end,
 })
 
-Config:AddButton({
+ConfigBox:AddButton({
     Text = "Load config",
     Func = function()
         local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
@@ -159,23 +214,63 @@ Config:AddButton({
     end,
 })
 
-Config:AddButton({
-    Text = "Unload UI",
+ConfigBox:AddButton({
+    Text = "Delete config",
     Func = function()
-        Boyfinity:Unload()
+        local Ok = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        Boyfinity:Notify({
+            Title = "Config",
+            Description = Ok and "Deleted." or "Delete failed.",
+            Time = 3,
+        })
     end,
 })
 
-local Info = SettingsTab:AddGroupbox({
-    Side = "Right",
-    Name = "About",
-    IconName = "info",
+ConfigBox:AddInput("ImportData", {
+    Text = "Import string",
+    Default = "",
+    Placeholder = "paste exported JSON",
 })
 
-Info:AddLabel("boyfinityUI v" .. Boyfinity.Version)
-Info:AddLabel("Built on ideas from Obsidian (MIT).", true)
-Info:AddDivider()
-Info:AddButton({
+ConfigBox:AddButton({
+    Text = "Export config",
+    Func = function()
+        local Encoded = Boyfinity:ExportConfig()
+        if not Encoded then
+            return
+        end
+        if setclipboard then
+            setclipboard(Encoded)
+            Boyfinity:Notify({ Title = "Config", Description = "Copied to clipboard.", Time = 3 })
+        else
+            Boyfinity.Options.ImportData:SetValue(Encoded)
+        end
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Import config",
+    Func = function()
+        local Data = Boyfinity.Options.ImportData.Value
+        if Data == "" and getclipboard then
+            Data = getclipboard()
+        end
+        local Ok = Boyfinity:ImportConfig(Data)
+        Boyfinity:Notify({
+            Title = "Config",
+            Description = Ok and "Imported." or "Invalid config.",
+            Time = 3,
+        })
+    end,
+})
+
+local AboutBox = SettingsTab:AddRightGroupbox("About", "info")
+
+AboutBox:AddLabel("boyfinityUI v" .. Boyfinity.Version)
+AboutBox:AddLabel("Own renderer, API modeled after Obsidian (MIT).", true)
+AboutBox:AddDivider()
+AboutBox:AddButton({
     Text = "Show notification",
     Func = function()
         Boyfinity:Notify({
@@ -183,5 +278,11 @@ Info:AddButton({
             Description = "This is a notification.",
             Time = 4,
         })
+    end,
+})
+AboutBox:AddButton({
+    Text = "Unload UI",
+    Func = function()
+        Boyfinity:Unload()
     end,
 })

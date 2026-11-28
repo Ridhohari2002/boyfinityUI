@@ -569,9 +569,11 @@ Box:AddToggle("MyToggle", {
           <li><strong>Window</strong> with search, tabs, dragging, resizing, and mobile scaling.</li>
           <li><strong>Profile card</strong> with avatar, username, tier tag, and name sensor.</li>
           <li><strong>Elements</strong>: labels, buttons, toggles, checkboxes, inputs, sliders, dropdowns, keybinds, color pickers, dividers, images.</li>
-          <li><strong>Config</strong>: built-in <code>SaveConfig</code> and <code>LoadConfig</code>, no addon file.</li>
+          <li><strong>Config</strong>: built-in <code>SaveConfig</code>, <code>LoadConfig</code>, <code>DeleteConfig</code>, <code>ListConfigs</code>, plus <code>ExportConfig</code> / <code>ImportConfig</code> for clipboard transfer.</li>
           <li><strong>Themes</strong>: Boyfinity, Midnight, Sakura, Mint.</li>
         </ul>
+
+        <div class="callout"><span class="k">Required</span><span>Every build ships a Settings tab: Menu (keybind menu button, custom cursor, notification side, DPI, menu bind, watermark), Themes (preset + accent), and Config (save, load, delete, export, import). The full block is in <code>Example.lua</code> and in <code>AGENTS.md</code> section 3.</span></div>
 
         <div class="callout"><span class="k">Note</span><span>The renderer is our own, drawn from scratch to match the preview. The API is modeled after Obsidian so existing element calls keep working.</span></div>
 
@@ -1254,7 +1256,12 @@ end</code></pre>
         <pre><code>Boyfinity:SetTheme("Boyfinity")
 Boyfinity:SetTheme("Midnight")
 Boyfinity:SetTheme("Sakura")
-Boyfinity:SetTheme("Mint")</code></pre>
+Boyfinity:SetTheme("Mint")
+
+Boyfinity.ThemeNames   -- { "Boyfinity", "Midnight", "Sakura", "Mint" }</code></pre>
+
+        <h2>Accent only</h2>
+        <pre><code>Boyfinity:SetAccent(Color3.fromRGB(255, 94, 168))</code></pre>
 
         <h2>Custom</h2>
         <pre><code>Boyfinity:SetTheme({
@@ -1525,7 +1532,9 @@ Library:Toggle()</code></pre>
           <tbody>
             <tr><td><code>SetFont(font)</code></td><td>Applies a Font or Enum.Font everywhere.</td></tr>
             <tr><td><code>SetNotifySide(side)</code></td><td><code>Left</code>, <code>Right</code>, or a corner name.</td></tr>
-            <tr><td><code>SetDPIScale(percent)</code></td><td><code>100</code> is normal.</td></tr>
+            <tr><td><code>SetDPIScale(multiplier)</code></td><td>Clamped to 0.5–2.0. <code>1</code> is normal, <code>1.25</code> is 125%.</td></tr>
+            <tr><td><code>SetMenuKey(key)</code></td><td>Key that shows and hides the window. Default <code>RightShift</code>.</td></tr>
+            <tr><td><code>SetWindowVisible(bool)</code> / <code>ToggleWindow()</code></td><td>Programmatic window visibility.</td></tr>
             <tr><td><code>AddToRegistry(instance, map)</code></td><td>Auto-updates properties on theme change.</td></tr>
             <tr><td><code>RemoveFromRegistry(instance)</code></td><td>Stops tracking.</td></tr>
             <tr><td><code>UpdateColorsUsingRegistry()</code></td><td>Re-applies the current scheme.</td></tr>
@@ -1585,13 +1594,18 @@ local shifted = Library:GetBetterColor(Color3.new(1, 0, 0), 0.1)</code></pre>
       group: 'Addons',
       html: `
         <h1>Config</h1>
-        <p class="lede">Built-in save and load. No addon file, no folder setup.</p>
+        <p class="lede">Built-in save, load, list, delete, export, and import. No addon file, no folder setup.</p>
 
-        <pre><code>-- Save every registered option under a name
-Boyfinity:SaveConfig("main")
+        <pre><code>Boyfinity:SaveConfig("main")
+Boyfinity:LoadConfig("main")
+Boyfinity:DeleteConfig("main")
 
--- Restore it later
-Boyfinity:LoadConfig("main")</code></pre>
+local names = Boyfinity:ListConfigs()   -- { "main", "pvp", ... }</code></pre>
+
+        <h2>Export and import</h2>
+        <pre><code>local blob = Boyfinity:ExportConfig()   -- JSON string
+Boyfinity:ImportConfig(blob)            -- true, or false + reason</code></pre>
+        <p>Use this for clipboard transfer between accounts or for sharing a setup. The payload is the same JSON written to disk.</p>
 
         <h2>What gets saved</h2>
         <p>Every entry in <code>Boyfinity.Options</code> and <code>Boyfinity.Toggles</code>, keyed by the index you passed to the element. Colors are stored as RGB and restored as <code>Color3</code>. Multi-dropdowns keep their set shape.</p>

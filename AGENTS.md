@@ -56,6 +56,7 @@ These are not style preferences. Breaking them changes behavior.
 8. **Do not invent APIs.** If a mapping is not in this file, inspect `Library.d.luau` or `Example.lua` before writing code.
 9. **Keep the logic section intact.** If the script has a `-- Services`, `-- Functions`, `-- Logic` block, leave it byte-for-byte identical unless a UI value read must be renamed.
 10. **No feature creep.** Do not add new toggles, new features, or new notifications during migration.
+11. **Ship the required Settings tab.** Every build includes the Menu / Themes / Config tab from section 3, even when the old script had no settings page. This is the one exception to rule 10.
 
 ---
 
@@ -230,6 +231,179 @@ Profile:SetUser({ Name = "mahi", Premium = true })
 Profile:SetPremium(false)
 Profile.NameSensor:OnChanged(function(hidden) end)
 ```
+
+### Required Settings tab (mandatory)
+
+**Every build ships a Settings tab.** New script or migration, old library or none — it goes in. Copy this block as-is, then change only the watermark text.
+
+`Library:SetWatermark("My Script")` runs once after `CreateWindow`. The menu key toggles window visibility inside the core; do not add a second callback that toggles it again.
+
+```lua
+local SettingsTab = Window:AddTab("Settings", "settings")
+
+-- Left: Menu
+local MenuBox = SettingsTab:AddLeftGroupbox("Menu", "menu")
+
+MenuBox:AddButton({
+    Text = "Open keybind menu",
+    Func = function()
+        Library.KeybindMenu:SetVisible(true)
+        Library.KeybindMenu:SetCollapsed(false)
+    end,
+})
+
+MenuBox:AddToggle("MenuCursor", {
+    Text = "Custom cursor",
+    Default = true,
+    Callback = function(Value)
+        Boyfinity:SetCustomCursor(Value)
+    end,
+})
+
+MenuBox:AddDropdown("MenuNotifySide", {
+    Text = "Notification side",
+    Values = { "Left", "Right" },
+    Default = "Right",
+    Callback = function(Value)
+        Library:SetNotifySide(Value)
+    end,
+})
+
+MenuBox:AddSlider("MenuDPI", {
+    Text = "DPI scale",
+    Min = 50,
+    Max = 150,
+    Default = 100,
+    Rounding = 0,
+    Suffix = "%",
+    Callback = function(Value)
+        Boyfinity:SetDPIScale(Value / 100)
+    end,
+})
+
+local MenuBind = MenuBox:AddLabel("Menu bind"):AddKeyPicker("MenuKey", {
+    Default = Library.MenuKey,     -- RightShift
+    Mode = "Toggle",
+})
+
+MenuBind:OnChanged(function()
+    Boyfinity:SetMenuKey(MenuBind.Value)
+end)
+
+MenuBox:AddToggle("MenuWatermark", {
+    Text = "Show watermark",
+    Default = true,
+    Callback = function(Value)
+        Library:SetWatermarkVisibility(Value)
+    end,
+})
+
+-- Right: Themes
+local ThemesBox = SettingsTab:AddRightGroupbox("Themes", "palette")
+
+ThemesBox:AddDropdown("ThemePreset", {
+    Text = "Theme",
+    Values = Boyfinity.ThemeNames,
+    Default = "Boyfinity",
+    Callback = function(Value)
+        Boyfinity:SetTheme(Value)
+    end,
+})
+
+ThemesBox:AddLabel("Accent"):AddColorPicker("ThemeAccent", {
+    Default = Library.Scheme.AccentColor,
+    Callback = function(Color)
+        Boyfinity:SetAccent(Color)
+    end,
+})
+
+-- Right: Config
+local ConfigBox = SettingsTab:AddRightGroupbox("Config", "save")
+
+ConfigBox:AddInput("ConfigName", {
+    Text = "Config name",
+    Default = "default",
+    Placeholder = "default",
+})
+
+ConfigBox:AddDropdown("ConfigList", {
+    Text = "Saved configs",
+    Values = Boyfinity:ListConfigs(),
+    Callback = function(Value)
+        Boyfinity.Options.ConfigName:SetValue(Value)
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Save config",
+    Func = function()
+        local Ok = Boyfinity:SaveConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Saved." or "Save failed.", Time = 3 })
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Load config",
+    Func = function()
+        local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Loaded." or "Load failed.", Time = 3 })
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Delete config",
+    Func = function()
+        local Ok = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Deleted." or "Delete failed.", Time = 3 })
+    end,
+})
+
+ConfigBox:AddInput("ImportData", {
+    Text = "Import string",
+    Default = "",
+    Placeholder = "paste exported JSON",
+})
+
+ConfigBox:AddButton({
+    Text = "Export config",
+    Func = function()
+        local Encoded = Boyfinity:ExportConfig()
+        if not Encoded then
+            return
+        end
+        if setclipboard then
+            setclipboard(Encoded)
+            Boyfinity:Notify({ Title = "Config", Description = "Copied to clipboard.", Time = 3 })
+        else
+            Boyfinity.Options.ImportData:SetValue(Encoded)
+        end
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Import config",
+    Func = function()
+        local Data = Boyfinity.Options.ImportData.Value
+        if Data == "" and getclipboard then
+            Data = getclipboard()
+        end
+        local Ok = Boyfinity:ImportConfig(Data)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Imported." or "Invalid config.", Time = 3 })
+    end,
+})
+```
+
+Rules for this block:
+
+- **Keep the flag names.** `MenuCursor`, `MenuNotifySide`, `MenuDPI`, `MenuKey`, `MenuWatermark`, `ThemePreset`, `ThemeAccent`, `ConfigName`, `ConfigList`, `ImportData`. Configs must stay portable between builds.
+- **Left box is `Menu`, right boxes are `Themes` then `Config`.** Do not move rows into other tabs.
+- **DPI is a multiplier.** Slider is percent; pass `Value / 100`. Range 0.5–2.0.
+- **`MenuKey` is bound in the core.** The keypicker only stores the key and forwards it with `Boyfinity:SetMenuKey`. No callback that hides the window.
+- **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
+- **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `ExportConfig` / `ImportConfig`. No addon file.
+- **Watermark needs text.** `Library:SetWatermark("My Script")` before the toggle is used; the toggle only sets visibility.
 
 ---
 
@@ -535,6 +709,9 @@ end
 - [ ] Notifications still appear with the same text.
 - [ ] The logic block diff is empty, or contains only UI value reads.
 - [ ] Script runs: window opens, tabs render, every element responds.
+- [ ] Settings tab exists with the Menu, Themes, and Config groupboxes.
+- [ ] Open keybind menu, custom cursor, notification side, DPI, menu bind, watermark all work.
+- [ ] Save, load, delete, export, and import config all work.
 - [ ] No `addons/` fetch, no `ThemeManager` / `SaveManager` calls remain.
 - [ ] Config goes through `Boyfinity:SaveConfig` / `LoadConfig`, not a stub.
 - [ ] Themes applied with `Boyfinity:SetTheme`, never `Library:SetTheme`.
@@ -553,6 +730,7 @@ Rules:
 - Keep every flag string, default value, and callback timing.
 - Use the mapping in AGENTS.md. If a mapping is missing, inspect Example.lua or Library.d.luau; do not guess.
 - Prefer the adapter shim (Path A) if the script is large. Otherwise rewrite only the UI block (Path B).
+- Add the required Settings tab from section 3 of AGENTS.md, unchanged except the watermark text.
 - After the migration, list every changed line outside the UI block and justify it. The expected answer is none.
 - Run the verification checklist in AGENTS.md and report each item.
 
@@ -569,6 +747,7 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 - Do not add `OnChanged` handlers that duplicate the same callback.
 - Do not move logic into UI callbacks or vice versa.
 - Do not add theme/profile-card code unless the user asked for it.
+- Do not skip the required Settings tab, and do not rename its flags.
 - Do not fetch `addons/*` or call `Library:SetTheme`. Neither exists in this version.
 - Do not remove old code "because it looks unused" without checking keybinds and configs.
 - Do not reformat the whole file. Keep the diff narrow.

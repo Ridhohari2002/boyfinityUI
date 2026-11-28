@@ -82,6 +82,8 @@ boyfinityUI/
 
 Open `preview/index.html` in a browser to click through the UI. Open `docs/index.html` for the documentation site. Both are static files, no build step.
 
+`AGENTS.md` is the agent-facing guide: usage rules plus migration tables for Rayfield, Fluent, WindUI, Kavo, Orion, and Linoria/Obsidian, with an adapter shim pattern for scripts whose logic must not change.
+
 ## Website and Vercel
 
 The repo root is a static site:

@@ -1,0 +1,471 @@
+# AGENTS.md — boyfinityUI usage and migration guide
+
+This file is for coding agents working in this repository or migrating another Roblox script to boyfinityUI.
+
+Read this before touching any script. The short version: **boyfinityUI is a UI library only. Migrating means replacing UI construction and state reads. Game logic must not change.**
+
+---
+
+## 1. What boyfinityUI is
+
+- A Roblox UI library built on Obsidian (MIT).
+- Loader: `init.lua`, which fetches `Library.lua` and `addons/` from the same repo.
+- API shape: `Window → Tab → Groupbox → Element`, modeled after LinoriaLib.
+- State lives in two global tables: `Boyfinity.Options` and `Boyfinity.Toggles`.
+- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes.
+
+Repo layout:
+
+```
+init.lua          wrapper: theme, window, profile card
+Library.lua       vendored Obsidian core
+addons/           ThemeManager, SaveManager
+Example.lua       full demo
+docs/             documentation site
+preview/          interactive UI mockup
+```
+
+Load:
+
+```lua
+local Boyfinity = loadstring(game:HttpGet(
+    "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/init.lua"
+))()
+
+local Window = Boyfinity:CreateWindow({
+    Title = "boyfinityUI",
+    Theme = "Boyfinity",
+})
+```
+
+---
+
+## 2. Hard rules for migrations
+
+These are not style preferences. Breaking them changes behavior.
+
+1. **Do not rewrite logic.** Do not rename functions, change loops, alter remotes, reorder service calls, or "clean up" game code. The diff must be UI-only.
+2. **Keep every flag string.** If the old script used `"AutoFarm"`, the new index is `"AutoFarm"`. Renaming breaks saved configs and logic reads.
+3. **Keep every default value.** A toggle that started `true` still starts `true`. A slider default of `16` stays `16`.
+4. **Keep callback timing.** If the old library fired a callback on change, use `Callback` or `:OnChanged`; do not convert it to a polling loop.
+5. **Keep keybind semantics.** `HoldToInteract = true` becomes `Mode = "Hold"`, not `"Toggle"`.
+6. **Do not change data shapes silently.** Multi-dropdown values are `{ [option] = true }` in boyfinityUI. If the old library returned an array, adapt at the read site only.
+7. **Do not delete logic that looks unused.** It may be referenced by a keybind, config, or another function.
+8. **Do not invent APIs.** If a mapping is not in this file, inspect `Library.d.luau` or `Example.lua` before writing code.
+9. **Keep the logic section intact.** If the script has a `-- Services`, `-- Functions`, `-- Logic` block, leave it byte-for-byte identical unless a UI value read must be renamed.
+10. **No feature creep.** Do not add new toggles, new features, or new notifications during migration.
+
+---
+
+## 3. Canonical boyfinityUI API
+
+### Window
+
+```lua
+local Window = Boyfinity:CreateWindow({
+    Title = "My Script",
+    Footer = "v1.0.0",
+    Theme = "Boyfinity",       -- or false to skip
+    Size = UDim2.fromOffset(720, 600),
+    Center = true,
+    Resizable = true,
+    NotifySide = "Right",
+})
+```
+
+### Tabs and groupboxes
+
+```lua
+local Tab = Window:AddTab("Main", "user")          -- icon: Lucide name or asset id
+local Box = Tab:AddGroupbox({ Side = "Left", Name = "General" })
+
+-- shortcuts
+local Left = Tab:AddLeftGroupbox("General", "settings")
+local Right = Tab:AddRightGroupbox("Visuals", "eye")
+local TabBox = Tab:AddLeftTabbox()
+local Inner = TabBox:AddTab("Extra")
+```
+
+### Elements
+
+```lua
+Box:AddLabel("Status: idle")
+Box:AddLabel("Wrapped text", true)
+Box:AddDivider()
+
+Box:AddButton({ Text = "Run", Func = function() end })          -- Func, not Callback
+Box:AddToggle("Enabled", { Text = "Enable", Default = false })
+Box:AddCheckbox("VisibleCheck", { Text = "Visible check", Default = true })
+Box:AddInput("Webhook", { Text = "Webhook", Default = "", Placeholder = "https://..." })
+Box:AddSlider("FOV", { Text = "FOV", Min = 10, Max = 360, Default = 80, Rounding = 0 })
+Box:AddDropdown("Hitbox", { Text = "Hitbox", Values = { "Head", "Chest" }, Default = "Head" })
+Box:AddDropdown("Flags", { Text = "Flags", Values = { "A", "B" }, Multi = true })
+
+Box:AddLabel("Key"):AddKeyPicker("AimKey", { Default = "MB2", Mode = "Hold" })
+Box:AddLabel("Color"):AddColorPicker("Accent", { Default = Color3.fromRGB(139, 92, 246) })
+```
+
+### State
+
+```lua
+Boyfinity.Options.FOV.Value            -- number
+Boyfinity.Options.Hitbox.Value         -- string
+Boyfinity.Options.Flags.Value          -- { A = true, B = false }
+Boyfinity.Toggles.Enabled.Value        -- boolean
+
+Boyfinity.Options.FOV:OnChanged(function(value) end)
+Boyfinity.Toggles.Enabled:OnChanged(function() end)
+Boyfinity.Options.FOV:SetValue(120)
+Boyfinity.Options.AimKey:GetState()    -- true while held (Hold mode)
+```
+
+### Notifications, unload, theme
+
+```lua
+Boyfinity:Notify({ Title = "Loaded", Description = "Ready.", Time = 4 })
+Boyfinity:SetTheme("Midnight")
+Boyfinity:Unload()
+
+local Library = Boyfinity.Library      -- alias if old code calls Library:Notify / Library:Unload
+```
+
+### Profile card (optional)
+
+```lua
+local Profile = Window.ProfileBar
+Profile:SetUser({ Name = "mahi", Premium = true })
+Profile:SetPremium(false)
+Profile.NameSensor:OnChanged(function(hidden) end)
+```
+
+---
+
+## 4. Migration strategy
+
+### Step 1 — inventory the old UI
+
+Find every UI call. Example patterns:
+
+```text
+CreateWindow, CreateTab, MakeWindow, MakeTab, Tab, Section
+CreateToggle, CreateButton, CreateSlider, CreateInput, CreateDropdown, CreateKeybind, CreateColorPicker
+AddToggle, AddButton, AddSlider, AddInput, AddDropdown, AddKeyPicker, AddColorPicker
+Notify, MakeNotification, Dialog
+Flags, Options, Toggles
+```
+
+Record for each: label text, flag/index, default value, callback body, and mode (toggle/hold/press).
+
+### Step 2 — freeze the logic
+
+Identify the logic boundary: services, functions, loops, remotes, config handling. Do not edit below it. If a value is read inside logic (`Flags.AutoFarm`), keep the expression working with an alias or adapter (section 5), or mechanically rename only that read.
+
+### Step 3 — choose one path
+
+- **Path A — adapter shim** (best for "do not touch logic"): implement the old library's surface over boyfinityUI. The script keeps calling `Rayfield.Flags.X` / `Tab:CreateToggle`. Only the loader line changes.
+- **Path B — rewrite UI block**: replace UI construction calls with boyfinityUI calls. Logic stays; only `Flags.X` reads become `Options.X.Value`.
+
+Use Path A when the script is large, obfuscated, or you cannot safely touch call sites. Use Path B when the UI block is small and readable.
+
+### Step 4 — map elements
+
+Use section 6 tables. Always map:
+
+| Old concept | boyfinityUI |
+|---|---|
+| Toggle value | `Options.Flag.Value` |
+| Button | `AddButton({ Text, Func })` |
+| Slider | `AddSlider(Flag, { Min, Max, Default, Rounding, Suffix })` |
+| Input | `AddInput(Flag, { Default, Placeholder, Numeric, Finished })` |
+| Single dropdown | `AddDropdown(Flag, { Values, Default })` |
+| Multi dropdown | `AddDropdown(Flag, { Values, Multi = true })`, value is a set |
+| Keybind | `AddKeyPicker(Flag, { Default, Mode })` |
+| Color | `AddColorPicker(Flag, { Default, Transparency })` |
+| Notification | `Boyfinity:Notify({ Title, Description, Time })` |
+| Dialog | `Window:AddDialog(Idx, { Title, Description, FooterButtons })` |
+
+### Step 5 — verify
+
+Run the checklist in section 8. A migration is not done until every item passes.
+
+---
+
+## 5. Path A — adapter shim
+
+The point: the logic never changes. The shim exposes the old API and stores values in boyfinityUI.
+
+```lua
+-- compat.lua — old-library-shaped facade over boyfinityUI
+local REPO = "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
+local Boyfinity = loadstring(game:HttpGet(REPO .. "init.lua"))()
+local Library = Boyfinity.Library
+
+local Old = {}
+
+-- Old code reads Old.Flags.AutoFarm as a value, not an object.
+Old.Flags = setmetatable({}, {
+    __index = function(_, key)
+        local option = Boyfinity.Options[key] or Boyfinity.Toggles[key]
+        return option and option.Value
+    end,
+})
+
+local function element(option)
+    return {
+        Set = function(_, value) option:SetValue(value) end,
+        SetValue = function(_, value) option:SetValue(value) end,
+        Get = function() return option.Value end,
+    }
+end
+
+function Old:CreateWindow(info)
+    local window = Boyfinity:CreateWindow({ Title = info.Name or info.Title })
+    local windowApi = {}
+
+    function windowApi:CreateTab(name, icon)
+        local tab = window:AddTab(name, icon)
+        local box = tab:AddGroupbox({ Side = "Left", Name = name })
+        local tabApi = {}
+
+        function tabApi:CreateToggle(o)
+            local option = box:AddToggle(o.Flag, {
+                Text = o.Name,
+                Default = o.CurrentValue,
+                Callback = o.Callback,
+            })
+            return element(option)
+        end
+
+        function tabApi:CreateButton(o)
+            box:AddButton({ Text = o.Name, Func = o.Callback })
+        end
+
+        -- Repeat for CreateSlider, CreateInput, CreateDropdown, CreateKeybind, CreateColorPicker.
+        -- Reuse `box`. Create a second groupbox only when the old UI had separate sections.
+
+        return tabApi
+    end
+
+    return windowApi
+end
+
+function Old:Notify(info)
+    Boyfinity:Notify({
+        Title = info.Title,
+        Description = info.Content,
+        Time = info.Duration,
+    })
+end
+
+return Old
+```
+
+Rules for the shim:
+
+- Create one groupbox per tab and reuse it. Do not create a new groupbox per element.
+- Map every old method the script actually calls. Grep first; do not guess.
+- `Old.Flags` must return raw values because old logic indexes it directly.
+- Keep the shim in one file. Do not scatter compatibility code through logic.
+- If the old library exposes `:Set()`, map it. If not, do not add it.
+
+---
+
+## 6. Library-specific mappings
+
+These are the common surfaces. Versions differ: confirm against the calls in the actual script before mapping.
+
+### Linoria / Obsidian
+
+Almost 1:1.
+
+| Old | New |
+|---|---|
+| `local Library = loadstring(...Obsidian...)()` | `local Boyfinity = loadstring(...boyfinityUI/init.lua...)()` |
+| `Library:CreateWindow(info)` | `Boyfinity:CreateWindow(info)` |
+| `Library.Options` / `Library.Toggles` | `Boyfinity.Options` / `Boyfinity.Toggles` |
+| `Library:Notify(info)` | `Boyfinity:Notify(info)` |
+| `Library:Unload()` | `Boyfinity:Unload()` |
+
+If the script calls `Library.*` in many places, add `local Library = Boyfinity.Library` and leave those lines alone. Add `Theme` / `User` only if wanted.
+
+### Rayfield
+
+| Rayfield | boyfinityUI |
+|---|---|
+| `Rayfield:CreateWindow{ Name = "X" }` | `Boyfinity:CreateWindow({ Title = "X" })` |
+| `Window:CreateTab(name, icon)` | `Window:AddTab(name, icon)` |
+| `Tab:CreateToggle{ Name, CurrentValue, Flag, Callback }` | `Box:AddToggle(Flag, { Text = Name, Default = CurrentValue, Callback = Callback })` |
+| `Tab:CreateButton{ Name, Callback }` | `Box:AddButton({ Text = Name, Func = Callback })` |
+| `Tab:CreateSlider{ Name, Range = {min,max}, Increment, Suffix, CurrentValue, Flag }` | `Box:AddSlider(Flag, { Text = Name, Min = min, Max = max, Rounding = 0, Suffix = Suffix, Default = CurrentValue })` — `Increment` is a step, see gotchas |
+| `Tab:CreateInput{ Name, PlaceholderText, CurrentValue, RemoveTextAfterFocusLost, Flag }` | `Box:AddInput(Flag, { Text = Name, Default = CurrentValue, Placeholder = PlaceholderText, ClearTextOnFocus = RemoveTextAfterFocusLost })` |
+| `Tab:CreateDropdown{ Name, Options, CurrentOption, MultipleOptions, Flag }` | `Box:AddDropdown(Flag, { Text = Name, Values = Options, Default = CurrentOption, Multi = MultipleOptions })` |
+| `Tab:CreateKeybind{ Name, CurrentKeybind, HoldToInteract, Flag }` | `Box:AddLabel(Name):AddKeyPicker(Flag, { Default = CurrentKeybind, Mode = HoldToInteract and "Hold" or "Toggle" })` |
+| `Tab:CreateColorPicker{ Name, Color, Flag }` | `Box:AddLabel(Name):AddColorPicker(Flag, { Default = Color })` |
+| `Rayfield:Notify{ Title, Content, Duration }` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
+| `Rayfield.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
+| `element:Set(v)` | `option:SetValue(v)` |
+
+Rayfield multi-dropdown values are a set (`{ Option = true }`), same as boyfinityUI. Single dropdown values are strings.
+
+### Fluent
+
+| Fluent | boyfinityUI |
+|---|---|
+| `Fluent:CreateWindow{ Title, SubTitle }` | `Boyfinity:CreateWindow({ Title = Title })` |
+| `Window:AddTab({ Title, Icon })` | `Window:AddTab(Title, Icon)` |
+| `Tab:AddGroup(name)` | `Tab:AddGroupbox({ Side = "Left", Name = name })` |
+| `Group:AddToggle(flag, { Title, Default, Callback })` | `Box:AddToggle(flag, { Text = Title, Default = Default, Callback = Callback })` |
+| `Group:AddButton({ Title, Callback })` | `Box:AddButton({ Text = Title, Func = Callback })` |
+| `Group:AddSlider(flag, { Title, Min, Max, Default, Rounding })` | `Box:AddSlider(flag, { Text = Title, Min = Min, Max = Max, Default = Default, Rounding = Rounding })` |
+| `Group:AddInput(flag, { Title, Default, Placeholder, Numeric, Finished })` | `Box:AddInput(flag, { Text = Title, Default = Default, Placeholder = Placeholder, Numeric = Numeric, Finished = Finished })` |
+| `Group:AddDropdown(flag, { Title, Values, Multi, Default })` | `Box:AddDropdown(flag, { Text = Title, Values = Values, Multi = Multi, Default = Default })` |
+| `Group:AddKeybind(flag, { Title, Mode, Default })` | `Box:AddLabel(Title):AddKeyPicker(flag, { Default = Default, Mode = Mode })` |
+| `Group:AddColorPicker(flag, { Title, Default })` | `Box:AddLabel(Title):AddColorPicker(flag, { Default = Default })` |
+| `Fluent.Options.Flag.Value` | `Boyfinity.Options.Flag.Value` |
+| `Fluent:Notify{ Title, Content, Duration }` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
+
+Fluent `Mode` accepts `"Toggle"`, `"Hold"`, `"Press"` — same names as boyfinityUI.
+
+### WindUI
+
+| WindUI | boyfinityUI |
+|---|---|
+| `WindUI:CreateWindow{ Title, Icon, Size }` | `Boyfinity:CreateWindow({ Title = Title, Icon = Icon, Size = Size })` |
+| `Window:Tab({ Title, Icon })` | `Window:AddTab(Title, Icon)` |
+| `Tab:Section({ Title })` | `Tab:AddGroupbox({ Side = "Left", Name = Title })` |
+| `Section:Toggle({ Title, Value, Callback })` | `Box:AddToggle(Title, { Text = Title, Default = Value, Callback = Callback })` |
+| `Section:Button({ Title, Callback })` | `Box:AddButton({ Text = Title, Func = Callback })` |
+| `Section:Slider({ Title, Value, Min, Max, Rounding })` | `Box:AddSlider(Title, { Text = Title, Default = Value, Min = Min, Max = Max, Rounding = Rounding })` |
+| `Section:Input({ Title, Value, Placeholder })` | `Box:AddInput(Title, { Text = Title, Default = Value, Placeholder = Placeholder })` |
+| `Section:Dropdown({ Title, Values, Value, Multi })` | `Box:AddDropdown(Title, { Text = Title, Values = Values, Default = Value, Multi = Multi })` |
+| `Section:Keybind({ Title, Value })` | `Box:AddLabel(Title):AddKeyPicker(Title, { Default = Value })` |
+| `Section:Colorpicker({ Title, Value })` | `Box:AddLabel(Title):AddColorPicker(Title, { Default = Value })` |
+| `WindUI:Notify({ Title, Content, Duration })` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
+
+WindUI elements are often keyed by title. Check how the script reads state and keep that same key.
+
+### Kavo
+
+| Kavo | boyfinityUI |
+|---|---|
+| `KavoUI.CreateLibrary({ Title })` | `Boyfinity:CreateWindow({ Title = Title })` |
+| `Window.Tab({ Title, Icon })` | `Window:AddTab(Title, Icon)` |
+| `Tab.Section("Name")` | `Tab:AddGroupbox({ Side = "Left", Name = "Name" })` |
+| `Section.Toggle{ Title, Default, Flag, Callback }` | `Box:AddToggle(Flag, { Text = Title, Default = Default, Callback = Callback })` |
+| `Section.Button{ Title, Callback }` | `Box:AddButton({ Text = Title, Func = Callback })` |
+| `Section.Slider{ Title, Default, Min, Max, Rounding, Flag }` | `Box:AddSlider(Flag, { Text = Title, Default = Default, Min = Min, Max = Max, Rounding = Rounding })` |
+| `Section.Textbox{ Title, Default, Placeholder, Flag }` | `Box:AddInput(Flag, { Text = Title, Default = Default, Placeholder = Placeholder })` |
+| `Section.Dropdown{ Title, Options, Default, Flag }` | `Box:AddDropdown(Flag, { Text = Title, Values = Options, Default = Default })` |
+| `Section.Keybind{ Title, Default, Flag }` | `Box:AddLabel(Title):AddKeyPicker(Flag, { Default = Default })` |
+| `Window.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
+
+Kavo keybinds are usually press-based. Confirm the original callback first; use `Mode = "Press"` only when it ignored state.
+
+### Orion
+
+| Orion | boyfinityUI |
+|---|---|
+| `OrionLib:MakeWindow{ Name }` | `Boyfinity:CreateWindow({ Title = Name })` |
+| `Window:MakeTab({ Name, Icon })` | `Window:AddTab(Name, Icon)` |
+| `Tab:AddSection({ Name })` | `Tab:AddGroupbox({ Side = "Left", Name = Name })` |
+| `Section:AddToggle({ Name, Default, Flag, Callback })` | `Box:AddToggle(Flag, { Text = Name, Default = Default, Callback = Callback })` |
+| `Section:AddButton({ Name, Callback })` | `Box:AddButton({ Text = Name, Func = Callback })` |
+| `Section:AddSlider({ Name, Min, Max, Default, Increment, Flag })` | `Box:AddSlider(Flag, { Text = Name, Min = Min, Max = Max, Default = Default, Rounding = Increment })` |
+| `Section:AddInput({ Name, Default, Placeholder, Numeric, Finished, Flag })` | `Box:AddInput(Flag, { Text = Name, Default = Default, Placeholder = Placeholder, Numeric = Numeric, Finished = Finished })` |
+| `Section:AddDropdown({ Name, Options, Default, Flag })` | `Box:AddDropdown(Flag, { Text = Name, Values = Options, Default = Default })` |
+| `Section:AddKeybind({ Name, Default, Flag })` | `Box:AddLabel(Name):AddKeyPicker(Flag, { Default = Default })` |
+| `OrionLib.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
+| `OrionLib:MakeNotification{ Name, Content, Time }` | `Boyfinity:Notify({ Title = Name, Description = Content, Time = Time })` |
+
+---
+
+## 7. Semantic gotchas
+
+**Multi dropdown shape.** boyfinityUI returns `{ [option] = true }`. If old logic expected an array, convert only at the read site:
+
+```lua
+local function asArray(set)
+    local list = {}
+    for value, enabled in set do
+        if enabled then table.insert(list, value) end
+    end
+    return list
+end
+```
+
+**Single dropdown default.** Can be a numeric index or a string. Prefer the string to keep configs stable.
+
+**Sliders.** `Rounding` is decimal places, not a step size. If the old library used `Increment = 5`, do not pass `Rounding = 5`. Either keep `Rounding = 0` and round in the callback, or adapt:
+
+```lua
+Rounding = 0,
+Callback = function(value)
+    value = math.floor(value / 5 + 0.5) * 5
+    -- original logic
+end
+```
+
+**Buttons use `Func`, not `Callback`.** Passing `Callback` is accepted by the library in some versions, but `Func` is the documented key.
+
+**Inputs.** `Finished = true` fires only on Enter. If old logic fired per keystroke, leave `Finished` off.
+
+**Keybinds.** `Hold` means `:GetState()` is true while held. `Toggle` means the callback receives the new state. `Press` fires once per press. Do not mix them.
+
+**Colors.** Always `Color3`. If the old library used hex strings, convert once at creation, not in logic.
+
+**Icons.** Lucide names (`"user"`, `"eye"`, `"settings"`) or asset ids both work.
+
+**Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Wire `Boyfinity.SaveManager` instead, or leave the old config code disabled and note it.
+
+**Notifications.** Old `Content` becomes `Description`.
+
+**Unload.** Replace old `Library:Unload()` with `Boyfinity:Unload()`. If logic registered connections, move them to `Library:GiveSignal` only if you are already editing that area; otherwise leave them.
+
+---
+
+## 8. Verification checklist
+
+- [ ] Old library loader is gone; only boyfinityUI loads.
+- [ ] `rg` for the old library name returns no hits (except comments the user wants kept).
+- [ ] Every flag string is identical to the old one.
+- [ ] Every default value is identical.
+- [ ] Every callback still runs at the same moment.
+- [ ] Multi-dropdown consumers handle the set shape.
+- [ ] Slider numeric behavior is unchanged (no accidental step rounding).
+- [ ] Keybind modes match old behavior (hold vs toggle vs press).
+- [ ] Notifications still appear with the same text.
+- [ ] The logic block diff is empty, or contains only UI value reads.
+- [ ] Script runs: window opens, tabs render, every element responds.
+- [ ] Unload works and leaves no UI behind.
+- [ ] Mobile: touch targets work; the window is not clipped.
+
+---
+
+## 9. Copy-paste prompt for an agent
+
+```text
+Migrate this Roblox script's UI to boyfinityUI.
+
+Rules:
+- Do not change game logic. Only UI construction and UI value reads may change.
+- Keep every flag string, default value, and callback timing.
+- Use the mapping in AGENTS.md. If a mapping is missing, inspect Example.lua or Library.d.luau; do not guess.
+- Prefer the adapter shim (Path A) if the script is large. Otherwise rewrite only the UI block (Path B).
+- After the migration, list every changed line outside the UI block and justify it. The expected answer is none.
+- Run the verification checklist in AGENTS.md and report each item.
+
+boyfinityUI loader:
+local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/init.lua"))()
+```
+
+---
+
+## 10. Do not
+
+- Do not rename `Options` indices to prettier names.
+- Do not replace `Callback` functions with new implementations.
+- Do not add `OnChanged` handlers that duplicate the same callback.
+- Do not move logic into UI callbacks or vice versa.
+- Do not add theme/profile-card code unless the user asked for it.
+- Do not remove old code "because it looks unused" without checking keybinds and configs.
+- Do not reformat the whole file. Keep the diff narrow.

@@ -10,6 +10,7 @@ local Window = Boyfinity:CreateWindow({
     Footer = "boyfinityUI v" .. Boyfinity.Version,
     Theme = "Boyfinity",
     NotifySide = "Right",
+    ShowCustomCursor = true,
 })
 
 local CombatTab = Window:AddTab("Combat", "crosshair")

@@ -501,6 +501,10 @@ function Boyfinity:Notify(...)
     return Library:Notify(...)
 end
 
+function Boyfinity:SetCustomCursor(Enabled)
+    return Library:SetCustomCursor(Enabled)
+end
+
 function Boyfinity:Unload()
     return Library:Unload()
 end

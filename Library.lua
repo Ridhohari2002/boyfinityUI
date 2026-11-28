@@ -30,6 +30,7 @@ local Library = {
     TweenInfo = TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     IsMobile = UserInputService.TouchEnabled and not UserInputService.MouseEnabled,
     ShowCustomCursor = false,
+    OriginalMouseIconEnabled = UserInputService.MouseIconEnabled,
 }
 
 Library.Scheme = {
@@ -2551,6 +2552,7 @@ function Library:CreateWindow(Info)
 
     Library.CornerRadius = Radius
     Library:SetNotifySide(Info.NotifySide or "Right")
+    Library:SetCustomCursor(Info.ShowCustomCursor ~= false)
 
     local Main = New("TextButton", {
         AutoButtonColor = false,
@@ -3739,6 +3741,11 @@ function Library:Unload()
         ScreenGui:Destroy()
     end)
 
+    Library.ShowCustomCursor = false
+    pcall(function()
+        UserInputService.MouseIconEnabled = true
+    end)
+
     for Index in Library.Options do
         Library.Options[Index] = nil
     end
@@ -3788,7 +3795,7 @@ for Index = 1, 4 do
         AnchorPoint = Vector2.new(0.5, 0.5),
         BackgroundColor3 = Color3.new(1, 1, 1),
         BorderSizePixel = 0,
-        Size = if Index <= 2 then UDim2.fromOffset(1, 5) else UDim2.fromOffset(5, 1),
+        Size = if Index <= 2 then UDim2.fromOffset(1.5, 6) else UDim2.fromOffset(6, 1.5),
         Position = if Index == 1
             then UDim2.fromScale(0.5, 0.15)
             elseif Index == 2 then UDim2.fromScale(0.5, 0.85)
@@ -3859,9 +3866,23 @@ Library.Cursor.setCross = Library.Cursor.ChangeCrossColor
 Library.Cursor.setIcon = Library.Cursor.ChangeIcon
 Library.Cursor.setCursor = Library.Cursor.ChangeIcon
 
+function Library:SetCustomCursor(Enabled)
+    Library.ShowCustomCursor = Enabled ~= false
+    pcall(function()
+        UserInputService.MouseIconEnabled = not Library.ShowCustomCursor
+    end)
+    CursorHolder.Visible = Library.ShowCustomCursor and UserInputService.MouseEnabled
+    return Library.ShowCustomCursor
+end
+
 Library:GiveSignal(RunService.RenderStepped:Connect(function()
-    local Enabled = Library.ShowCustomCursor == true and UserInputService.MouseEnabled
-    CursorHolder.Visible = Enabled
+    if not Library.ShowCustomCursor then
+        return
+    end
+    local Enabled = UserInputService.MouseEnabled
+    if CursorHolder.Visible ~= Enabled then
+        CursorHolder.Visible = Enabled
+    end
     if not Enabled then
         return
     end

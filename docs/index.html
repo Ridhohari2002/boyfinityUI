@@ -1470,7 +1470,9 @@ MenuGroup:AddToggle("KeybindMenuVisibility", {
         <p class="lede">Helpers that ship with the library: cursor, icons, images, lifecycle, theme registry, and color math.</p>
 
         <h2>Custom cursor</h2>
-        <pre><code>Library.ShowCustomCursor = true
+        <p class="lede">On by default. Every window swaps the system cursor for the drawn crosshair, and unload restores it.</p>
+        <pre><code>Boyfinity:SetCustomCursor(false)   -- back to the system cursor
+Library:SetCustomCursor(true)
 
 Library.Cursor:ChangeCrossColor(Color3.fromRGB(255, 80, 80))
 Library.Cursor:ChangeIcon("crosshair")
@@ -1479,7 +1481,7 @@ Library.Cursor:ChangeIconSize(UDim2.fromOffset(32, 32))
 
 Library.Cursor:ResetCursor()</code></pre>
 
-        <p>Methods: <code>ChangeCrossColor</code>, <code>ResetCross</code>, <code>ChangeIcon</code>, <code>ChangeIconColor</code>, <code>ChangeIconSize</code>, <code>ResetIcon</code>, <code>ResetCursor</code>.</p>
+        <p>Methods: <code>SetCustomCursor</code>, <code>ChangeCrossColor</code>, <code>ResetCross</code>, <code>ChangeIcon</code>, <code>ChangeIconColor</code>, <code>ChangeIconSize</code>, <code>ResetIcon</code>, <code>ResetCursor</code>.</p>
 
         <h2>Icons</h2>
         <pre><code>local Icon = Library:GetCustomIcon("settings")

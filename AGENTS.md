@@ -211,8 +211,12 @@ Library.KeybindMenu:SetVisibilityControl(true)
 
 ### Cursor
 
+The custom crosshair cursor turns on with every window. Disable it per window with `ShowCustomCursor = false`, or at runtime:
+
 ```lua
-Library.ShowCustomCursor = true        -- crosshair replaces the system cursor
+Boyfinity:SetCustomCursor(false)       -- back to the system cursor
+Library:SetCustomCursor(true)
+
 Library.Cursor:ChangeCrossColor(Color3.fromRGB(255, 255, 255))
 Library.Cursor:ChangeIcon("crosshair")
 Library.Cursor:ResetCursor()

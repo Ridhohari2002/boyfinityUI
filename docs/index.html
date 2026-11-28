@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>boyfinityUI — Documentation</title>
+<style>
+  :root {
+    --accent: #8b5cf6;
+    --accent-dim: rgba(139, 92, 246, 0.12);
+    --bg: #08080c;
+    --panel: #0e0e14;
+    --panel-2: #12121a;
+    --line: #23232f;
+    --text: #e9e9f1;
+    --muted: #8b8b9c;
+    --code: #0b0b11;
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 14px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  a { color: inherit; text-decoration: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg { display: block; }
+
+  /* top bar */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 0 22px;
+    background: rgba(8, 8, 12, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -0.2px; }
+
+  .logo {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: linear-gradient(135deg, var(--accent), #38bdf8);
+    display: grid;
+    place-items: center;
+    font-family: var(--mono);
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .brand .tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 2px 5px;
+  }
+
+  .top-links { display: flex; align-items: center; gap: 4px; margin-left: 10px; }
+
+  .top-links a {
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--muted);
+  }
+
+  .top-links a:hover { color: var(--text); background: rgba(255,255,255,0.04); }
+  .top-links a.active { color: var(--text); }
+
+  .top-search {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 240px;
+    height: 30px;
+    padding: 0 9px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    color: var(--muted);
+  }
+
+  .top-search svg { width: 13px; height: 13px; }
+
+  .top-search input {
+    flex: 1;
+    background: none;
+    border: 0;
+    outline: 0;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .top-search input::placeholder { color: var(--muted); }
+
+  .top-search kbd {
+    font-family: var(--mono);
+    font-size: 9px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 1px 4px;
+  }
+
+  .ghost-link {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .ghost-link:hover { color: var(--text); border-color: var(--accent); }
+
+  /* layout */
+  .shell {
+    display: flex;
+    max-width: 1440px;
+    margin: 0 auto;
+    align-items: flex-start;
+  }
+
+  .sidebar {
+    position: sticky;
+    top: 56px;
+    height: calc(100vh - 56px);
+    width: 264px;
+    flex: 0 0 264px;
+    overflow-y: auto;
+    padding: 22px 14px 40px 22px;
+    border-right: 1px solid var(--line);
+  }
+
+  .nav-group { margin-bottom: 20px; }
+
+  .nav-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    opacity: 0.8;
+    margin: 0 0 6px 9px;
+  }
+
+  .nav-link {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 9px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    color: var(--muted);
+    border-left: 2px solid transparent;
+    transition: color 0.12s, background 0.12s;
+  }
+
+  .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+
+  .nav-link.active {
+    color: var(--text);
+    background: var(--accent-dim);
+    border-left-color: var(--accent);
+  }
+
+  .nav-link .new {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 8px;
+    letter-spacing: 0.4px;
+    color: var(--accent);
+    border: 1px solid rgba(139, 92, 246, 0.4);
+    border-radius: 3px;
+    padding: 1px 4px;
+  }
+
+  .main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    gap: 36px;
+    padding: 40px 40px 90px;
+  }
+
+  .article { flex: 1; min-width: 0; max-width: 760px; }
+
+  .crumb {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .crumb span { color: var(--accent); }
+
+  h1 {
+    font-size: 30px;
+    line-height: 1.2;
+    letter-spacing: -0.6px;
+    font-weight: 650;
+    margin-bottom: 10px;
+  }
+
+  .lede {
+    font-size: 14.5px;
+    color: var(--muted);
+    max-width: 640px;
+    margin-bottom: 26px;
+  }
+
+  h2 {
+    font-size: 18px;
+    letter-spacing: -0.2px;
+    font-weight: 600;
+    margin: 38px 0 12px;
+    padding-top: 8px;
+    scroll-margin-top: 80px;
+  }
+
+  h2:first-of-type { margin-top: 8px; }
+
+  h3 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 24px 0 8px;
+    scroll-margin-top: 80px;
+  }
+
+  p { margin-bottom: 14px; color: #c9c9d6; }
+  p a, li a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+
+  ul, ol { margin: 0 0 16px 18px; color: #c9c9d6; }
+  li { margin-bottom: 6px; }
+
+  strong { color: var(--text); font-weight: 600; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.9em;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #dcd6ff;
+  }
+
+  pre {
+    position: relative;
+    background: var(--code);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 16px 16px;
+    overflow-x: auto;
+    margin: 0 0 18px;
+  }
+
+  pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: 12px;
+    line-height: 1.7;
+    color: #d6d6e4;
+  }
+
+  pre .copy {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 3px 6px;
+    background: var(--panel);
+    opacity: 0;
+    transition: opacity 0.12s, color 0.12s;
+  }
+
+  pre:hover .copy { opacity: 1; }
+  pre .copy:hover { color: var(--text); border-color: var(--accent); }
+
+  .callout {
+    display: flex;
+    gap: 12px;
+    padding: 13px 14px;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--accent);
+    border-radius: 4px;
+    background: var(--panel);
+    margin: 0 0 18px;
+    font-size: 13px;
+    color: #c9c9d6;
+  }
+
+  .callout .k {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.6px;
+    text-transform: uppercase;
+    color: var(--accent);
+    padding-top: 2px;
+    flex: 0 0 auto;
+  }
+
+  .callout.warn { border-left-color: #f5c542; }
+  .callout.warn .k { color: #f5c542; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0 0 20px;
+    font-size: 12.5px;
+  }
+
+  th {
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 0.7px;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 500;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  td {
+    padding: 9px 10px;
+    border-bottom: 1px solid rgba(35, 35, 47, 0.7);
+    vertical-align: top;
+    color: #c9c9d6;
+  }
+
+  td code { white-space: nowrap; }
+
+  .toc {
+    position: sticky;
+    top: 88px;
+    width: 190px;
+    flex: 0 0 190px;
+    font-size: 11.5px;
+  }
+
+  .toc .label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 8px;
+  }
+
+  .toc a {
+    display: block;
+    padding: 3px 0 3px 10px;
+    border-left: 1px solid var(--line);
+    color: var(--muted);
+    line-height: 1.4;
+  }
+
+  .toc a:hover { color: var(--text); }
+  .toc a.active { color: var(--accent); border-left-color: var(--accent); }
+  .toc a.sub { padding-left: 20px; font-size: 11px; }
+
+  .pager {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 46px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+  }
+
+  .pager a {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px 14px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    min-width: 180px;
+    transition: border-color 0.12s;
+  }
+
+  .pager a:hover { border-color: var(--accent); }
+  .pager .dir { font-family: var(--mono); font-size: 9px; letter-spacing: 0.6px; color: var(--muted); text-transform: uppercase; }
+  .pager .name { font-size: 12px; }
+  .pager a.next { text-align: right; margin-left: auto; }
+
+  .foot {
+    border-top: 1px solid var(--line);
+    padding: 18px 22px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    display: flex;
+    gap: 14px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hidden { display: none !important; }
+
+  .search-empty {
+    padding: 10px 9px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  @media (max-width: 1180px) {
+    .toc { display: none; }
+    .main { padding: 34px 28px 80px; }
+  }
+
+  @media (max-width: 900px) {
+    .top-links { display: none; }
+    .top-search { width: 180px; }
+    .sidebar {
+      position: fixed;
+      left: 0;
+      top: 56px;
+      z-index: 30;
+      background: var(--bg);
+      transform: translateX(-100%);
+      transition: transform 0.2s;
+      box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .main { padding: 26px 18px 70px; }
+    h1 { font-size: 25px; }
+    .menu-btn { display: grid !important; }
+  }
+
+  .menu-btn {
+    display: none;
+    width: 30px;
+    height: 30px;
+    place-items: center;
+    color: var(--muted);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+  }
+
+  .menu-btn svg { width: 15px; height: 15px; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="menu-btn" id="menu-btn" aria-label="Menu">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+
+  <a class="brand" href="#/getting-started">
+    <span class="logo">b</span>
+    boyfinityUI
+    <span class="tag">docs</span>
+  </a>
+
+  <nav class="top-links">
+    <a href="#/getting-started" class="active">Documentation</a>
+    <a href="../preview/index.html">Preview</a>
+    <a href="#/themes">Themes</a>
+  </nav>
+
+  <div class="top-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="search" type="text" placeholder="Search docs" autocomplete="off" spellcheck="false" />
+    <kbd>/</kbd>
+  </div>
+
+  <a class="ghost-link" href="../preview/index.html">
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+    Open preview
+  </a>
+</header>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar">
+    <nav id="nav"></nav>
+  </aside>
+
+  <div class="main">
+    <article class="article">
+      <div class="crumb">Docs <span>/</span> <span id="crumb">Getting Started</span></div>
+      <div id="content"></div>
+      <div class="pager" id="pager"></div>
+    </article>
+
+    <aside class="toc">
+      <div class="label">On this page</div>
+      <div id="toc"></div>
+    </aside>
+  </div>
+</div>
+
+<footer class="foot">
+  <span>boyfinityUI v1.0.0</span>
+  <span>built on Obsidian (MIT) by deividcomsono</span>
+  <span>docs by mahi</span>
+</footer>
+
+<script>
+  const REPO = 'https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/';
+
+  const pages = {
+    'getting-started': {
+      title: 'Getting Started',
+      group: 'Introduction',
+      html: `
+        <h1>Getting Started</h1>
+        <p class="lede">boyfinityUI is a dark Roblox UI library with an identity card, a built-in name sensor, and tier tags. The element API is modeled after Obsidian and LinoriaLib, so existing muscle memory still works.</p>
+
+        <h2>What it is</h2>
+        <p>A window, tabs, groupboxes, and a full set of controls. On top of that, boyfinityUI adds a persistent profile card at the bottom of the sidebar: Roblox avatar, username, premium or free tag, and an eye button that toggles name masking across your script.</p>
+
+        <h2>Quick start</h2>
+        <pre><code>local REPO = "https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/"
+
+local Boyfinity = loadstring(game:HttpGet(REPO .. "init.lua"))()
+
+local Window = Boyfinity:CreateWindow({
+    Title = "boyfinityUI",
+    Footer = "v1.0.0",
+    Theme = "Boyfinity",
+})
+
+local Tab = Window:AddTab("Main", "user")
+local Box = Tab:AddGroupbox({ Side = "Left", Name = "General" })
+
+Box:AddToggle("MyToggle", {
+    Text = "Enable something",
+    Default = false,
+})
+</code></pre>
+
+        <h2>What you get</h2>
+        <ul>
+          <li><strong>Window</strong> with search, tabs, dragging, resizing, and mobile support.</li>
+          <li><strong>Profile card</strong> with avatar, username, tier tag, and name sensor.</li>
+          <li><strong>Elements</strong>: labels, buttons, toggles, checkboxes, inputs, sliders, dropdowns, keybinds, color pickers, dividers, images.</li>
+          <li><strong>Addons</strong>: ThemeManager and SaveManager, wired the same way as Obsidian.</li>
+          <li><strong>Themes</strong>: Boyfinity, Midnight, Sakura, Mint, plus every Obsidian theme.</li>
+        </ul>
+
+        <div class="callout"><span class="k">Note</span><span>The library is a wrapper around Obsidian. Any Obsidian element call works unchanged. The wrapper only adds branding, themes, and the profile card.</span></div>
+
+        <h2>Hosting</h2>
+        <p>Upload the <code>boyfinityUI</code> folder to a raw host, then point <code>getgenv().BoyfinityRepo</code> at it before loading <code>init.lua</code>. The repo must keep <code>Library.lua</code> and <code>addons/</code> at the same paths.</p>
+      `,
+    },
+
+    installation: {
+      title: 'Installation',
+      group: 'Introduction',
+      html: `
+        <h1>Installation</h1>
+        <p class="lede">One folder, three files fetched at runtime. No build step, no dependencies.</p>
+
+        <h2>Folder layout</h2>
+        <pre><code>boyfinityUI/
+  init.lua
+  Library.lua
+  addons/
+    ThemeManager.lua
+    SaveManager.lua
+  Example.lua
+</code></pre>
+
+        <h2>Executor</h2>
+        <pre><code>getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/&lt;you&gt;/&lt;repo&gt;/main/"
+local Boyfinity = loadstring(game:HttpGet(getgenv().BoyfinityRepo .. "init.lua"))()</code></pre>
+
+        <p>If you host under the default path, the override is optional. The loader falls back to the official repo constant.</p>
+
+        <h2>Local files</h2>
+        <p>When testing from disk, set <code>BoyfinityRepo</code> to a local HTTP server or rewrite the loader to use <code>readfile</code>. The library itself is plain Luau and runs in Roblox Studio.</p>
+
+        <h2>Studio</h2>
+        <p>Drop <code>Library.lua</code> into a ModuleScript and require it, or run the example through an executor that supports <code>loadstring</code>. Studio's vanilla environment has no <code>getgenv</code>, so the wrapper's global export is skipped there.</p>
+
+        <div class="callout warn"><span class="k">Keep</span><span>Keep <code>LICENSE</code> next to the library. Obsidian is MIT licensed and attribution stays in the repo.</span></div>
+      `,
+    },
+
+    structure: {
+      title: 'Structure',
+      group: 'Introduction',
+      html: `
+        <h1>Structure</h1>
+        <p class="lede">Window, tab, groupbox, element. Four levels, same as Obsidian.</p>
+
+        <h2>Tree</h2>
+        <pre><code>Window
+  Tab
+    Groupbox
+      Element
+    Tabbox
+      Tab
+        Element</code></pre>
+
+        <h2>Creating the tree</h2>
+        <pre><code>local Window = Boyfinity:CreateWindow({ Title = "boyfinityUI" })
+
+local Tab = Window:AddTab("Main", "user")
+
+local Left = Tab:AddGroupbox({ Side = "Left", Name = "Left box" })
+local Right = Tab:AddGroupbox({ Side = "Right", Name = "Right box" })
+
+Left:AddToggle("Enabled", { Text = "Enabled" })
+Right:AddSlider("Speed", { Text = "Speed", Min = 1, Max = 100, Default = 16, Rounding = 0 })</code></pre>
+
+        <h2>State</h2>
+        <p>Every element with a value registers itself in <code>Boyfinity.Options</code> under the index you pass. Toggles also appear in <code>Boyfinity.Toggles</code>.</p>
+        <pre><code>print(Boyfinity.Options.Speed.Value)
+print(Boyfinity.Toggles.Enabled.Value)</code></pre>
+
+        <div class="callout"><span class="k">Tip</span><span>Build the UI first, then attach <code>:OnChanged</code> handlers. Keeping UI and logic apart makes configs and unloading cleaner.</span></div>
+      `,
+    },
+
+    window: {
+      title: 'Window',
+      group: 'Library',
+      html: `
+        <h1>Window</h1>
+        <p class="lede"><code>Boyfinity:CreateWindow(Info)</code> builds the root window, applies a theme, and mounts the profile card.</p>
+
+        <h2>Options</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td><code>Title</code></td><td>string</td><td><code>"boyfinityUI"</code></td></tr>
+            <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v1.0.0"</code></td></tr>
+            <tr><td><code>Theme</code></td><td>string or false</td><td><code>"Boyfinity"</code></td></tr>
+            <tr><td><code>User</code></td><td>table</td><td><code>nil</code></td></tr>
+            <tr><td><code>NameSensor</code></td><td>boolean</td><td><code>false</code></td></tr>
+            <tr><td><code>Size</code></td><td>UDim2</td><td><code>720 x 600</code></td></tr>
+            <tr><td><code>Center</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>Resizable</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>NotifySide</code></td><td><code>"Left"</code> or <code>"Right"</code></td><td><code>"Right"</code></td></tr>
+            <tr><td><code>ShowCustomCursor</code></td><td>boolean</td><td><code>true</code></td></tr>
+          </tbody>
+        </table>
+
+        <h2>Example</h2>
+        <pre><code>local Window = Boyfinity:CreateWindow({
+    Title = "boyfinityUI",
+    Footer = "build 1",
+    Theme = "Midnight",
+    NameSensor = true,
+    User = {
+        Name = "mahi",
+        Premium = true,
+    },
+})</code></pre>
+
+        <h2>Methods</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>Window:AddTab(name, icon)</code></td><td>Creates a tab.</td></tr>
+            <tr><td><code>Window:AddKeyTab(name)</code></td><td>Creates a key-system tab.</td></tr>
+            <tr><td><code>Window:SetCornerRadius(px)</code></td><td>Updates window rounding.</td></tr>
+            <tr><td><code>Window:SetFooter(text)</code></td><td>Replaces the footer text.</td></tr>
+            <tr><td><code>Window.ProfileBar</code></td><td>The mounted profile card.</td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout"><span class="k">Note</span><span>All original Obsidian window options still pass through. <code>Theme</code>, <code>User</code>, and <code>NameSensor</code> are boyfinityUI additions.</span></div>
+      `,
+    },
+
+    tabs: {
+      title: 'Tabs',
+      group: 'Structure',
+      html: `
+        <h1>Tabs</h1>
+        <p class="lede">Tabs live in the sidebar. Each one holds groupboxes and tabboxes.</p>
+
+        <h2>Add a tab</h2>
+        <pre><code>local Combat = Window:AddTab("Combat", "crosshair")
+local Visuals = Window:AddTab("Visuals", "eye")
+local Settings = Window:AddTab("Settings", "settings")</code></pre>
+
+        <p>The second argument is a Lucide icon name. Icons are fetched by the library; an unknown name simply renders no icon.</p>
+
+        <h2>Key tab</h2>
+        <pre><code>local Key = Window:AddKeyTab("Key System")
+
+Key:AddLabel({ Text = "Key: banana", DoesWrap = true })
+Key:AddKeyBox(function(ReceivedKey)
+    print(ReceivedKey == "banana")
+end)</code></pre>
+
+        <h2>Tab methods</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Returns</th></tr></thead>
+          <tbody>
+            <tr><td><code>Tab:AddGroupbox(info)</code></td><td>Groupbox</td></tr>
+            <tr><td><code>Tab:AddLeftGroupbox(name, icon)</code></td><td>Groupbox</td></tr>
+            <tr><td><code>Tab:AddRightGroupbox(name, icon)</code></td><td>Groupbox</td></tr>
+            <tr><td><code>Tab:AddLeftTabbox()</code></td><td>Tabbox</td></tr>
+            <tr><td><code>Tab:AddRightTabbox()</code></td><td>Tabbox</td></tr>
+            <tr><td><code>Tab:UpdateWarningBox(info)</code></td><td>Warning banner</td></tr>
+          </tbody>
+        </table>
+      `,
+    },
+
+    groupboxes: {
+      title: 'Groupboxes',
+      group: 'Structure',
+      html: `
+        <h1>Groupboxes</h1>
+        <p class="lede">A bordered panel with a title, an optional icon, and a stack of elements.</p>
+
+        <h2>Create</h2>
+        <pre><code>local Box = Tab:AddGroupbox({
+    Side = "Left",
+    Name = "Aimbot",
+    IconName = "crosshair",
+    Description = "combat",
+})</code></pre>
+
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>Side</code></td><td>string</td><td><code>"Left"</code> or <code>"Right"</code>, case-insensitive.</td></tr>
+            <tr><td><code>Name</code></td><td>string</td><td>Header title.</td></tr>
+            <tr><td><code>IconName</code></td><td>string</td><td>Lucide icon name.</td></tr>
+            <tr><td><code>Description</code></td><td>string</td><td>Small header note.</td></tr>
+            <tr><td><code>Collapsed</code></td><td>boolean</td><td>Start collapsed.</td></tr>
+            <tr><td><code>DisableCollapsing</code></td><td>boolean</td><td>Locks the header.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Element methods</h2>
+        <p>Every groupbox exposes the same adders: <code>AddLabel</code>, <code>AddButton</code>, <code>AddToggle</code>, <code>AddCheckbox</code>, <code>AddInput</code>, <code>AddSlider</code>, <code>AddDropdown</code>, <code>AddDivider</code>, <code>AddImage</code>, <code>AddViewport</code>.</p>
+
+        <pre><code>Box:AddLabel("Status: idle")
+Box:AddDivider()
+Box:AddToggle("ESP", { Text = "Enable ESP", Default = true })
+Box:AddSlider("FOV", { Text = "FOV", Min = 10, Max = 360, Default = 80, Rounding = 0 })</code></pre>
+      `,
+    },
+
+    tabboxes: {
+      title: 'Tabboxes',
+      group: 'Structure',
+      html: `
+        <h1>Tabboxes</h1>
+        <p class="lede">A groupbox with its own tab strip. Same adders, scoped per tab.</p>
+
+        <pre><code>local Box = Tab:AddLeftTabbox()
+
+local A = Box:AddTab("Main")
+local B = Box:AddTab("Extra")
+
+A:AddToggle("ToggleA", { Text = "From tab A" })
+B:AddSlider("SliderB", { Text = "From tab B", Min = 0, Max = 10, Default = 5, Rounding = 0 })</code></pre>
+
+        <h2>Notes</h2>
+        <ul>
+          <li>Tabboxes inherit every groupbox method.</li>
+          <li>Call the adders on the tab object, not on the tabbox.</li>
+          <li>Nesting tabboxes inside tabboxes is not supported.</li>
+        </ul>
+      `,
+    },
+
+    labels: {
+      title: 'Labels',
+      group: 'Elements',
+      html: `
+        <h1>Labels</h1>
+        <p class="lede">Static text. Wraps on request, supports rich text.</p>
+
+        <pre><code>Box:AddLabel("Simple label")
+Box:AddLabel("Long text that wraps\\n\\nacross lines", true)
+Box:AddLabel("Indexed", true, "StatusLabel")
+
+Boyfinity.Options.StatusLabel:SetText("updated")</code></pre>
+
+        <h2>Options</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Type</th></tr></thead>
+          <tbody>
+            <tr><td><code>Text</code></td><td>string</td></tr>
+            <tr><td><code>DoesWrap</code></td><td>boolean</td></tr>
+            <tr><td><code>Size</code></td><td>number</td></tr>
+          </tbody>
+        </table>
+      `,
+    },
+
+    buttons: {
+      title: 'Buttons',
+      group: 'Elements',
+      html: `
+        <h1>Buttons</h1>
+        <p class="lede">Click, double click, and chainable sub-buttons.</p>
+
+        <pre><code>local Btn = Box:AddButton({
+    Text = "Run",
+    Func = function() print("run") end,
+    Tooltip = "Starts the routine",
+})
+
+Btn:AddButton({
+    Text = "Sub action",
+    Func = function() print("sub") end,
+    DoubleClick = true,
+})</code></pre>
+
+        <table>
+          <thead><tr><th>Key</th><th>Type</th></tr></thead>
+          <tbody>
+            <tr><td><code>Text</code></td><td>string</td></tr>
+            <tr><td><code>Func</code></td><td>function</td></tr>
+            <tr><td><code>DoubleClick</code></td><td>boolean</td></tr>
+            <tr><td><code>Tooltip</code></td><td>string</td></tr>
+            <tr><td><code>Disabled</code></td><td>boolean</td></tr>
+            <tr><td><code>Risky</code></td><td>boolean</td></tr>
+          </tbody>
+        </table>
+      `,
+    },
+
+    toggles: {
+      title: 'Toggles',
+      group: 'Elements',
+      html: `
+        <h1>Toggles</h1>
+        <p class="lede">Boolean switch. Registers in <code>Options</code> and <code>Toggles</code>.</p>
+
+        <pre><code>Box:AddToggle("Enabled", {
+    Text = "Enable feature",
+    Default = false,
+    Tooltip = "Turns it on",
+})
+
+Boyfinity.Toggles.Enabled:OnChanged(function()
+    print(Boyfinity.Toggles.Enabled.Value)
+end)
+
+Boyfinity.Toggles.Enabled:SetValue(true)</code></pre>
+
+        <h2>Chainable</h2>
+        <pre><code>Box:AddToggle("Color", { Text = "Highlight" })
+    :AddColorPicker("HighlightColor", { Default = Color3.fromRGB(139, 92, 246) })</code></pre>
+
+        <div class="callout"><span class="k">Tip</span><span>Set <code>Library.ForceCheckbox = true</code> to render every toggle as a checkbox.</span></div>
+      `,
+    },
+
+    checkboxes: {
+      title: 'Checkboxes',
+      group: 'Elements',
+      html: `
+        <h1>Checkboxes</h1>
+        <p class="lede">Same value model as a toggle, different visual.</p>
+
+        <pre><code>Box:AddCheckbox("Visible", {
+    Text = "Visible check",
+    Default = true,
+})
+
+Boyfinity.Options.Visible:OnChanged(function()
+    print(Boyfinity.Options.Visible.Value)
+end)</code></pre>
+      `,
+    },
+
+    inputs: {
+      title: 'Inputs',
+      group: 'Elements',
+      html: `
+        <h1>Inputs</h1>
+        <p class="lede">Text box with optional numeric filtering and enter-only callbacks.</p>
+
+        <pre><code>Box:AddInput("Webhook", {
+    Text = "Webhook URL",
+    Default = "",
+    Placeholder = "https://...",
+    ClearTextOnFocus = false,
+    Finished = true,
+    Callback = function(Value)
+        print(Value)
+    end,
+})</code></pre>
+
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>Numeric</code></td><td>boolean</td><td>Digits only.</td></tr>
+            <tr><td><code>Finished</code></td><td>boolean</td><td>Callback only on Enter.</td></tr>
+            <tr><td><code>ClearTextOnFocus</code></td><td>boolean</td><td>Select-all behavior.</td></tr>
+            <tr><td><code>MaxLength</code></td><td>number</td><td>Hard cap.</td></tr>
+          </tbody>
+        </table>
+      `,
+    },
+
+    sliders: {
+      title: 'Sliders',
+      group: 'Elements',
+      html: `
+        <h1>Sliders</h1>
+        <p class="lede">Numeric range with rounding and custom formatting.</p>
+
+        <pre><code>Box:AddSlider("FOV", {
+    Text = "FOV",
+    Min = 10,
+    Max = 360,
+    Default = 80,
+    Rounding = 0,
+    Suffix = "°",
+    Callback = function(Value) print(Value) end,
+})</code></pre>
+
+        <h2>Custom display</h2>
+        <pre><code>Box:AddSlider("Distance", {
+    Text = "Distance",
+    Min = 0,
+    Max = 500,
+    Default = 250,
+    Rounding = 0,
+    FormatDisplayValue = function(slider, value)
+        if value == slider.Max then return "Everything" end
+        return value .. " studs"
+    end,
+})</code></pre>
+
+        <p><code>Compact</code> hides the title, <code>HideMax</code> shows only the current value.</p>
+      `,
+    },
+
+    dropdowns: {
+      title: 'Dropdowns',
+      group: 'Elements',
+      html: `
+        <h1>Dropdowns</h1>
+        <p class="lede">Single, multi, searchable, dictionary-backed, and player or team lists.</p>
+
+        <pre><code>Box:AddDropdown("Hitbox", {
+    Text = "Hitbox",
+    Values = { "Head", "Neck", "Chest", "Pelvis" },
+    Default = "Head",
+    Searchable = false,
+    Callback = function(Value) print(Value) end,
+})</code></pre>
+
+        <h2>Multi</h2>
+        <pre><code>Box:AddDropdown("Flags", {
+    Text = "Flags",
+    Values = { "Boxes", "Names", "Health", "Distance" },
+    Multi = true,
+    Default = 1,
+})
+
+for key, enabled in Boyfinity.Options.Flags.Value do
+    print(key, enabled)
+end</code></pre>
+
+        <h2>Dictionary values</h2>
+        <pre><code>Box:AddDropdown("Weapon", {
+    Values = {
+        item01 = "Excalibur",
+        item05 = "Aegis Shield",
+    },
+    Default = "item01",
+    Multi = false,
+})</code></pre>
+
+        <h2>Player and team</h2>
+        <pre><code>Box:AddDropdown("Target", {
+    SpecialType = "Player",
+    ExcludeLocalPlayer = true,
+    Text = "Target",
+})
+
+Box:AddDropdown("Team", {
+    SpecialType = "Team",
+    Text = "Team",
+})</code></pre>
+
+        <p>Other options: <code>DisabledValues</code>, <code>MaxVisibleDropdownItems</code>, <code>FormatDisplayValue</code>.</p>
+      `,
+    },
+
+    keybinds: {
+      title: 'Keybinds',
+      group: 'Elements',
+      html: `
+        <h1>Keybinds</h1>
+        <p class="lede">Attach a key to a label, a toggle, or the menu itself.</p>
+
+        <pre><code>Box:AddLabel("Aim key"):AddKeyPicker("AimKey", {
+    Default = "MB2",
+    Mode = "Hold",
+    Text = "Aim assist",
+    Callback = function(state) print(state) end,
+})</code></pre>
+
+        <h2>Modes</h2>
+        <table>
+          <thead><tr><th>Mode</th><th>Behavior</th></tr></thead>
+          <tbody>
+            <tr><td><code>Toggle</code></td><td>Flips state on press.</td></tr>
+            <tr><td><code>Hold</code></td><td>True while held.</td></tr>
+            <tr><td><code>Press</code></td><td>Fires once per press.</td></tr>
+            <tr><td><code>Always</code></td><td>Always true.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Read state</h2>
+        <pre><code>local held = Boyfinity.Options.AimKey:GetState()
+Boyfinity.Options.AimKey:SetValue({ "MB2", "Hold" })</code></pre>
+
+        <p><code>SyncToggleState = true</code> links the keybind to its parent toggle.</p>
+      `,
+    },
+
+    colorpickers: {
+      title: 'Color Pickers',
+      group: 'Elements',
+      html: `
+        <h1>Color Pickers</h1>
+        <p class="lede">HSV picker with optional transparency.</p>
+
+        <pre><code>Box:AddLabel("Highlight"):AddColorPicker("HighlightColor", {
+    Default = Color3.fromRGB(139, 92, 246),
+    Transparency = 0,
+    Title = "Highlight color",
+    Callback = function(Value) print(Value) end,
+})</code></pre>
+
+        <h2>Read and set</h2>
+        <pre><code>print(Boyfinity.Options.HighlightColor.Value)
+Boyfinity.Options.HighlightColor:SetValueRGB(Color3.fromRGB(56, 189, 248))</code></pre>
+
+        <p>Transparency is exposed as <code>Options.HighlightColor.Transparency</code> when enabled.</p>
+      `,
+    },
+
+    dividers: {
+      title: 'Dividers',
+      group: 'Elements',
+      html: `
+        <h1>Dividers</h1>
+        <p class="lede">A one pixel line, spaced like an element.</p>
+
+        <pre><code>Box:AddLabel("Combat")
+Box:AddDivider()
+Box:AddLabel("Visuals")</code></pre>
+      `,
+    },
+
+    images: {
+      title: 'Images',
+      group: 'Elements',
+      html: `
+        <h1>Images</h1>
+        <p class="lede">Asset images with fixed or automatic height.</p>
+
+        <pre><code>Box:AddImage("rbxassetid://1234567890", 120)
+Box:AddImage("rbxthumb://type=AvatarHeadShot&amp;id=1&amp;w=150&amp;h=150", 150)</code></pre>
+
+        <p>The second argument is height in pixels. Width fills the groupbox.</p>
+      `,
+    },
+
+    'profile-bar': {
+      title: 'Profile Bar',
+      group: 'Components',
+      badge: 'NEW',
+      html: `
+        <h1>Profile Bar</h1>
+        <p class="lede">A persistent identity card at the bottom of the sidebar. Avatar, username, tier tag, and the name sensor button.</p>
+
+        <h2>Mount</h2>
+        <p>It mounts automatically. Pass <code>User</code> at creation, or set it later:</p>
+        <pre><code>local Profile = Window.ProfileBar
+
+Profile:SetUser({
+    Name = "mahi",
+    Premium = true,          -- false renders FREE
+    Avatar = 123456789,      -- optional user id
+})</code></pre>
+
+        <h2>Fields</h2>
+        <table>
+          <thead><tr><th>Field</th><th>Type</th><th>Behavior</th></tr></thead>
+          <tbody>
+            <tr><td><code>Name</code></td><td>string</td><td>Falls back to the local player's display name.</td></tr>
+            <tr><td><code>Premium</code></td><td>boolean</td><td>Gold PREMIUM tag or gray FREE tag.</td></tr>
+            <tr><td><code>Avatar</code></td><td>number</td><td>Roblox user id for the headshot.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Behavior</h2>
+        <ul>
+          <li>The card follows the sidebar width and hides when the sidebar compacts below 96 px.</li>
+          <li><code>Profile:SetPremium(true)</code> flips the tag without touching the name or avatar.</li>
+          <li>Clicking the tag flips nothing by itself. Tier is set by you.</li>
+          <li>Clicking the eye toggles <code>Profile.NameSensor</code> and masks the username.</li>
+          <li>All colors are theme registered, so ThemeManager updates the card too.</li>
+        </ul>
+
+        <div class="callout"><span class="k">Note</span><span>Premium here means your script's tier, not Roblox Premium. Default value is read from <code>LocalPlayer.MembershipType</code> when you do not pass one.</span></div>
+      `,
+    },
+
+    'name-sensor': {
+      title: 'Name Sensor',
+      group: 'Components',
+      badge: 'NEW',
+      html: `
+        <h1>Name Sensor</h1>
+        <p class="lede">One boolean that hides player names in your renderer. The eye button is the control; the value is yours to consume.</p>
+
+        <h2>Subscribe</h2>
+        <pre><code>local Sensor = Window.ProfileBar.NameSensor
+
+Sensor:OnChanged(function(enabled)
+    -- Rebuild your ESP name labels here.
+    print("names hidden:", enabled)
+end)</code></pre>
+
+        <h2>Read and set</h2>
+        <pre><code>print(Sensor.Value)
+Sensor:SetValue(true)</code></pre>
+
+        <h2>Mask helper</h2>
+        <p>For consistency with the card, mask with the first character and dots:</p>
+        <pre><code>local function mask(name)
+    if #name &lt;= 2 then return name:sub(1, 1) .. "••" end
+    return name:sub(1, 1) .. string.rep("•", math.min(#name - 1, 6))
+end</code></pre>
+
+        <div class="callout warn"><span class="k">Note</span><span>The sensor only exposes state. Your script decides what to hide: ESP names, kill feed, notifications, or all three.</span></div>
+      `,
+    },
+
+    themes: {
+      title: 'Themes',
+      group: 'Components',
+      badge: 'NEW',
+      html: `
+        <h1>Themes</h1>
+        <p class="lede">Four brand presets plus every Obsidian theme through ThemeManager.</p>
+
+        <h2>Apply</h2>
+        <pre><code>Boyfinity:SetTheme("Boyfinity")
+Boyfinity:SetTheme("Midnight")
+Boyfinity:SetTheme("Sakura")
+Boyfinity:SetTheme("Mint")</code></pre>
+
+        <h2>Custom</h2>
+        <pre><code>Boyfinity:SetTheme({
+    BackgroundColor = Color3.fromRGB(8, 8, 12),
+    MainColor = Color3.fromRGB(18, 18, 26),
+    AccentColor = Color3.fromRGB(255, 94, 168),
+    OutlineColor = Color3.fromRGB(40, 40, 54),
+    FontColor = Color3.fromRGB(255, 255, 255),
+})</code></pre>
+
+        <h2>Palette</h2>
+        <table>
+          <thead><tr><th>Name</th><th>Accent</th></tr></thead>
+          <tbody>
+            <tr><td>Boyfinity</td><td><code>#8B5CF6</code></td></tr>
+            <tr><td>Midnight</td><td><code>#38BDF8</code></td></tr>
+            <tr><td>Sakura</td><td><code>#F472B6</code></td></tr>
+            <tr><td>Mint</td><td><code>#34D399</code></td></tr>
+          </tbody>
+        </table>
+
+        <p>ThemeManager still lists its own built-ins. Both systems write to the same scheme table, so they can be mixed.</p>
+      `,
+    },
+
+    notifications: {
+      title: 'Notifications',
+      group: 'Library',
+      html: `
+        <h1>Notifications</h1>
+        <p class="lede">Toast messages, side configurable.</p>
+
+        <pre><code>Boyfinity:Notify({
+    Title = "Loaded",
+    Description = "boyfinityUI is ready.",
+    Time = 4,
+})</code></pre>
+
+        <p>Set the side with <code>Library:SetNotifySide("Left")</code> or the <code>NotifySide</code> window option.</p>
+      `,
+    },
+
+    savemanager: {
+      title: 'SaveManager',
+      group: 'Addons',
+      html: `
+        <h1>SaveManager</h1>
+        <p class="lede">Configs, autoload, folders. Same API as Obsidian.</p>
+
+        <pre><code>local SaveManager = Boyfinity.SaveManager
+
+SaveManager:SetLibrary(Boyfinity.Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "ThemeSelect" })
+SaveManager:SetFolder("boyfinityUI/settings")
+SaveManager:BuildConfigSection(Tab)
+SaveManager:LoadAutoloadConfig()</code></pre>
+
+        <h2>Ignore keys</h2>
+        <p>Use <code>SetIgnoreIndexes</code> for anything that must not be saved per config: menu keybinds, theme selectors, debug toggles.</p>
+      `,
+    },
+
+    thememanager: {
+      title: 'ThemeManager',
+      group: 'Addons',
+      html: `
+        <h1>ThemeManager</h1>
+        <p class="lede">Theme browser, custom themes on disk, default theme persistence.</p>
+
+        <pre><code>local ThemeManager = Boyfinity.ThemeManager
+
+ThemeManager:SetLibrary(Boyfinity.Library)
+ThemeManager:SetFolder("boyfinityUI")
+ThemeManager:ApplyToTab(SettingsTab)</code></pre>
+
+        <p>ThemeManager ships the Obsidian theme list. The four boyfinity presets live on <code>Boyfinity.Themes</code> and can be applied directly with <code>Boyfinity:SetTheme</code>.</p>
+      `,
+    },
+  };
+
+  const order = [
+    'getting-started', 'installation', 'structure',
+    'window', 'tabs', 'groupboxes', 'tabboxes',
+    'labels', 'buttons', 'toggles', 'checkboxes', 'inputs', 'sliders', 'dropdowns', 'keybinds', 'colorpickers', 'dividers', 'images',
+    'profile-bar', 'name-sensor', 'themes',
+    'notifications', 'savemanager', 'thememanager',
+  ];
+
+  const navEl = document.getElementById('nav');
+  const contentEl = document.getElementById('content');
+  const crumbEl = document.getElementById('crumb');
+  const tocEl = document.getElementById('toc');
+  const pagerEl = document.getElementById('pager');
+  const searchEl = document.getElementById('search');
+
+  function buildNav() {
+    let html = '';
+    let lastGroup = '';
+
+    order.forEach((slug) => {
+      const page = pages[slug];
+      if (page.group !== lastGroup) {
+        if (lastGroup) html += '</div>';
+        html += `<div class="nav-group"><div class="nav-label">${page.group}</div>`;
+        lastGroup = page.group;
+      }
+      html += `<a class="nav-link" data-slug="${slug}" href="#/${slug}">${page.title}${page.badge ? `<span class="new">${page.badge}</span>` : ''}</a>`;
+    });
+
+    if (lastGroup) html += '</div>';
+    navEl.innerHTML = html;
+  }
+
+  function slugFromHash() {
+    const raw = location.hash.replace(/^#\/?/, '');
+    return pages[raw] ? raw : 'getting-started';
+  }
+
+  function render() {
+    const slug = slugFromHash();
+    const page = pages[slug];
+    const index = order.indexOf(slug);
+
+    contentEl.innerHTML = page.html;
+    crumbEl.textContent = page.title;
+    document.title = `${page.title} — boyfinityUI`;
+
+    document.querySelectorAll('.nav-link').forEach((link) => {
+      link.classList.toggle('active', link.dataset.slug === slug);
+    });
+
+    // anchors + toc
+    const headings = contentEl.querySelectorAll('h2, h3');
+    let toc = '';
+    headings.forEach((heading, i) => {
+      const id = `s-${i}`;
+      heading.id = id;
+      toc += `<a href="#${id}" class="${heading.tagName === 'H3' ? 'sub' : ''}" data-anchor="${id}">${heading.textContent}</a>`;
+    });
+    tocEl.innerHTML = toc;
+
+    // copy buttons
+    contentEl.querySelectorAll('pre').forEach((pre) => {
+      const btn = document.createElement('button');
+      btn.className = 'copy';
+      btn.textContent = 'copy';
+      btn.addEventListener('click', () => {
+        const code = pre.querySelector('code');
+        navigator.clipboard.writeText(code.innerText).then(() => {
+          btn.textContent = 'copied';
+          setTimeout(() => (btn.textContent = 'copy'), 1200);
+        });
+      });
+      pre.appendChild(btn);
+    });
+
+    // pager
+    const prev = order[index - 1];
+    const next = order[index + 1];
+    pagerEl.innerHTML = `
+      ${prev ? `<a class="prev" href="#/${prev}"><span class="dir">Previous</span><span class="name">${pages[prev].title}</span></a>` : '<span></span>'}
+      ${next ? `<a class="next" href="#/${next}"><span class="dir">Next</span><span class="name">${pages[next].title}</span></a>` : ''}
+    `;
+
+    // active toc on scroll
+    const anchors = [...tocEl.querySelectorAll('a')];
+    const onScroll = () => {
+      let current = null;
+      headings.forEach((heading) => {
+        if (heading.getBoundingClientRect().top < 120) current = heading.id;
+      });
+      anchors.forEach((a) => a.classList.toggle('active', a.dataset.anchor === current));
+    };
+    window.removeEventListener('scroll', window.__tocScroll || (() => {}));
+    window.__tocScroll = onScroll;
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    document.getElementById('sidebar').classList.remove('open');
+    window.scrollTo({ top: 0 });
+  }
+
+  searchEl.addEventListener('input', () => {
+    const term = searchEl.value.trim().toLowerCase();
+    let visible = 0;
+
+    document.querySelectorAll('.nav-link').forEach((link) => {
+      const page = pages[link.dataset.slug];
+      const match = !term || page.title.toLowerCase().includes(term) || page.group.toLowerCase().includes(term);
+      link.classList.toggle('hidden', !match);
+      if (match) visible++;
+    });
+
+    document.querySelectorAll('.nav-group').forEach((group) => {
+      const any = [...group.querySelectorAll('.nav-link')].some((l) => !l.classList.contains('hidden'));
+      group.classList.toggle('hidden', !any);
+    });
+
+    let empty = document.getElementById('search-empty');
+    if (!visible) {
+      if (!empty) {
+        empty = document.createElement('div');
+        empty.id = 'search-empty';
+        empty.className = 'search-empty';
+        empty.textContent = 'No pages found.';
+        navEl.appendChild(empty);
+      }
+    } else if (empty) {
+      empty.remove();
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '/' && document.activeElement !== searchEl) {
+      event.preventDefault();
+      searchEl.focus();
+    }
+    if (event.key === 'Escape') {
+      searchEl.blur();
+      document.getElementById('sidebar').classList.remove('open');
+    }
+  });
+
+  document.getElementById('menu-btn').addEventListener('click', () => {
+    document.getElementById('sidebar').classList.toggle('open');
+  });
+
+  window.addEventListener('hashchange', render);
+
+  buildNav();
+  render();
+</script>
+</body>
+</html>

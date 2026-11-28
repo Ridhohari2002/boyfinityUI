@@ -1,0 +1,90 @@
+# boyfinityUI
+
+A dark Roblox UI library built on top of [Obsidian](https://github.com/deividcomsono/Obsidian) (MIT, deividcomsono).
+
+What it adds on top of the base library:
+
+- A profile card at the bottom of the sidebar: Roblox avatar, username, premium or free tag, and a name sensor button.
+- Four brand themes: Boyfinity, Midnight, Sakura, Mint.
+- A wrapper API: `Boyfinity:CreateWindow`, `Boyfinity:SetTheme`, `Boyfinity:Notify`, `Boyfinity:Unload`.
+
+![Preview](preview/preview.png)
+
+## Quick start
+
+```lua
+getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/<you>/<repo>/main/"
+
+local Boyfinity = loadstring(game:HttpGet(getgenv().BoyfinityRepo .. "init.lua"))()
+
+local Window = Boyfinity:CreateWindow({
+    Title = "boyfinityUI",
+    Footer = "v1.0.0",
+    Theme = "Boyfinity",
+})
+
+local Tab = Window:AddTab("Main", "user")
+local Box = Tab:AddGroupbox({ Side = "Left", Name = "General" })
+
+Box:AddToggle("Enabled", { Text = "Enable feature", Default = false })
+```
+
+## Profile card
+
+```lua
+local Profile = Window.ProfileBar
+
+Profile:SetUser({
+    Name = "mahi",
+    Premium = true,       -- false renders the FREE tag
+    Avatar = 123456789,   -- optional Roblox user id
+})
+
+Profile:SetPremium(false) -- flip the tag later
+
+Profile.NameSensor:OnChanged(function(enabled)
+    -- Hide or show player names in your renderer.
+end)
+```
+
+The eye button toggles `Profile.NameSensor.Value` and masks the username on the card. The sensor is only state; your script decides what it hides.
+
+## Themes
+
+```lua
+Boyfinity:SetTheme("Boyfinity")
+Boyfinity:SetTheme("Midnight")
+Boyfinity:SetTheme("Sakura")
+Boyfinity:SetTheme("Mint")
+
+Boyfinity:SetTheme({
+    BackgroundColor = Color3.fromRGB(8, 8, 12),
+    MainColor = Color3.fromRGB(18, 18, 26),
+    AccentColor = Color3.fromRGB(255, 94, 168),
+    OutlineColor = Color3.fromRGB(40, 40, 54),
+    FontColor = Color3.fromRGB(255, 255, 255),
+})
+```
+
+## Files
+
+```
+boyfinityUI/
+  init.lua              wrapper: theme, window, profile card
+  Library.lua           vendored Obsidian core
+  addons/
+    ThemeManager.lua
+    SaveManager.lua
+  Example.lua           full demo script
+  preview/index.html    interactive UI mockup
+  docs/index.html       documentation site
+```
+
+## Docs and preview
+
+Open `preview/index.html` in a browser to click through the UI. Open `docs/index.html` for the documentation site. Both are static files, no build step.
+
+## Credits
+
+- Obsidian by deividcomsono, MIT. The full license is in `LICENSE`.
+- Lucide icon set, fetched by the library at runtime.

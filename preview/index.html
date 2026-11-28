@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>boyfinityUI — Preview</title>
+<style>
+  :root {
+    --accent: #8b5cf6;
+    --accent-soft: rgba(139, 92, 246, 0.14);
+    --bg: #0a0a0e;
+    --panel: #12121a;
+    --sidebar: #0b0b10;
+    --content: #0d0d13;
+    --line: #262636;
+    --text: #f4f4f8;
+    --muted: #8a8a9e;
+    --gold: #f5c542;
+    --mono: "JetBrains Mono", "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body { min-height: 100%; }
+
+  body {
+    font-family: var(--mono);
+    background:
+      radial-gradient(900px 500px at 18% 8%, rgba(139, 92, 246, 0.18), transparent 60%),
+      radial-gradient(800px 500px at 85% 90%, rgba(56, 189, 248, 0.12), transparent 60%),
+      #07070b;
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 22px;
+    padding: 34px 18px 48px;
+    min-height: 100vh;
+  }
+
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  svg { display: block; }
+
+  .stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    width: 100%;
+  }
+
+  /* ── Window ─────────────────────────────────────────── */
+
+  .window-wrap {
+    width: 720px;
+    height: 600px;
+    flex: 0 0 auto;
+    position: relative;
+  }
+
+  .window {
+    position: relative;
+    width: 720px;
+    height: 600px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgba(0, 0, 0, 0.6),
+      0 30px 80px rgba(0, 0, 0, 0.65),
+      0 0 60px rgba(139, 92, 246, 0.06);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .topbar {
+    height: 49px;
+    flex: 0 0 49px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+    background: var(--bg);
+  }
+
+  .logo {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    background: linear-gradient(135deg, var(--accent), #38bdf8);
+    display: grid;
+    place-items: center;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+    box-shadow: 0 0 18px rgba(139, 92, 246, 0.35);
+    flex: 0 0 auto;
+  }
+
+  .brand {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    white-space: nowrap;
+  }
+
+  .search {
+    margin-left: auto;
+    width: 232px;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .search svg { width: 13px; height: 13px; opacity: 0.75; }
+
+  .drag {
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  .drag svg { width: 15px; height: 15px; }
+
+  .body {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+  }
+
+  /* ── Sidebar ────────────────────────────────────────── */
+
+  .sidebar {
+    width: 216px;
+    flex: 0 0 216px;
+    background: var(--sidebar);
+    border-right: 1px solid var(--line);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .tabs {
+    flex: 1;
+    padding: 6px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow-y: auto;
+  }
+
+  .tab {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 14px;
+    font-size: 12px;
+    color: var(--muted);
+    text-align: left;
+    transition: color 0.15s, background 0.15s;
+  }
+
+  .tab svg { width: 15px; height: 15px; flex: 0 0 auto; opacity: 0.85; }
+
+  .tab:hover { color: var(--text); background: rgba(255, 255, 255, 0.02); }
+
+  .tab.active {
+    color: var(--text);
+    background: var(--accent-soft);
+  }
+
+  .tab.active::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2px;
+    border-radius: 0 2px 2px 0;
+    background: var(--accent);
+  }
+
+  .tab.active svg { color: var(--accent); opacity: 1; }
+
+  .tab .sub {
+    margin-left: auto;
+    font-size: 9px;
+    color: var(--muted);
+    opacity: 0.7;
+  }
+
+  /* ── Profile card ───────────────────────────────────── */
+
+  .profile {
+    position: relative;
+    height: 58px;
+    flex: 0 0 58px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 0 8px;
+  }
+
+  .avatar {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent), #38bdf8);
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    overflow: hidden;
+  }
+
+  .avatar::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  }
+
+  .avatar .status {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: #34d399;
+    border: 2px solid var(--panel);
+    z-index: 2;
+  }
+
+  .identity {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex: 1;
+  }
+
+  .name {
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: 0.1px;
+    transition: opacity 0.15s;
+  }
+
+  .name.masked { color: var(--muted); }
+
+  .tag {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 15px;
+    padding: 0 5px;
+    border-radius: 4px;
+    font-size: 8px;
+    font-weight: 700;
+    letter-spacing: 0.7px;
+    background: var(--gold);
+    color: #1a1405;
+  }
+
+  .tag svg { width: 9px; height: 9px; }
+
+  .tag.free {
+    background: #262a36;
+    color: #9aa3b5;
+  }
+
+  .tag.free svg { opacity: 0.85; }
+
+  .eye {
+    width: 28px;
+    height: 28px;
+    flex: 0 0 28px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    transition: background 0.15s, color 0.15s;
+  }
+
+  .eye:hover { background: rgba(255, 255, 255, 0.06); color: var(--text); }
+
+  .eye.on { color: var(--accent); background: var(--accent-soft); }
+
+  .eye svg { width: 16px; height: 16px; }
+
+  /* ── Content ────────────────────────────────────────── */
+
+  .content {
+    flex: 1;
+    min-width: 0;
+    background: var(--content);
+    padding: 6px;
+    overflow-y: auto;
+    position: relative;
+  }
+
+  .page { display: none; gap: 6px; align-items: flex-start; }
+  .page.active { display: flex; }
+
+  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+
+  .groupbox {
+    border: 1px solid var(--line);
+    background: var(--bg);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .groupbox > header {
+    height: 34px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 0 10px;
+    border-bottom: 1px solid var(--line);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 600;
+  }
+
+  .groupbox > header svg { width: 13px; height: 13px; color: var(--accent); }
+
+  .groupbox > header .desc {
+    margin-left: 6px;
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .rows { padding: 6px; display: flex; flex-direction: column; gap: 4px; }
+
+  .row {
+    min-height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    background: var(--panel);
+    border-radius: 3px;
+    font-size: 11px;
+  }
+
+  .row.plain { background: transparent; padding: 0 4px; }
+
+  .row .grow { flex: 1; min-width: 0; }
+  .row .muted { color: var(--muted); font-size: 10px; }
+
+  .switch {
+    width: 30px;
+    height: 16px;
+    flex: 0 0 30px;
+    border-radius: 999px;
+    background: var(--line);
+    position: relative;
+    transition: background 0.18s;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #d5d5e2;
+    transition: transform 0.18s, background 0.18s;
+  }
+
+  .switch.on { background: var(--accent); }
+  .switch.on::after { transform: translateX(14px); background: #fff; }
+
+  .check {
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    display: grid;
+    place-items: center;
+    color: #fff;
+  }
+
+  .check svg { width: 10px; height: 10px; opacity: 0; }
+  .check.on { background: var(--accent); border-color: var(--accent); }
+  .check.on svg { opacity: 1; }
+
+  .slider-row { display: flex; flex-direction: column; gap: 7px; padding: 4px 8px 7px; }
+
+  .slider-head { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+  .slider-head .val { color: var(--muted); font-size: 10px; }
+
+  .track {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .track .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 22%;
+    border-radius: inherit;
+    background: var(--accent);
+  }
+
+  .track .knob {
+    position: absolute;
+    top: 50%;
+    left: 22%;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #fff;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+
+  .select {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 7px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    font-size: 10px;
+    color: var(--text);
+  }
+
+  .select svg { width: 10px; height: 10px; color: var(--muted); }
+
+  .mini-label { font-size: 10px; color: var(--muted); padding: 2px 4px; }
+
+  .divider { height: 1px; background: var(--line); margin: 2px 0; }
+
+  .button-row {
+    height: 26px;
+    display: grid;
+    place-items: center;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    font-size: 10px;
+    color: var(--text);
+    transition: border-color 0.15s, background 0.15s;
+  }
+
+  .button-row:hover { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* ESP demo */
+  .esp-demo {
+    position: relative;
+    height: 132px;
+    margin: 2px;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    background:
+      linear-gradient(180deg, rgba(139, 92, 246, 0.08), transparent 60%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.02) 0 1px, transparent 1px 22px),
+      #0a0a10;
+    overflow: hidden;
+  }
+
+  .esp-box {
+    position: absolute;
+    width: 74px;
+    height: 104px;
+    border: 1px solid var(--accent);
+    border-radius: 2px;
+    background: rgba(139, 92, 246, 0.06);
+  }
+
+  .esp-box.a { left: 34px; bottom: 8px; }
+  .esp-box.b { right: 42px; bottom: 8px; border-color: #38bdf8; background: rgba(56, 189, 248, 0.05); }
+
+  .esp-name {
+    position: absolute;
+    top: -17px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    font-size: 9px;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+
+  .esp-box.b .esp-name { color: #38bdf8; }
+
+  .esp-hp {
+    position: absolute;
+    left: -5px;
+    bottom: 0;
+    width: 3px;
+    height: 74%;
+    background: #34d399;
+    border-radius: 2px;
+  }
+
+  /* ── Footer ─────────────────────────────────────────── */
+
+  .footer {
+    height: 20px;
+    flex: 0 0 20px;
+    border-top: 1px solid var(--line);
+    background: #0b0b11;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    font-size: 9px;
+    color: var(--muted);
+    letter-spacing: 0.2px;
+  }
+
+  .footer .spacer { flex: 1; }
+
+  .footer .grip {
+    width: 10px;
+    height: 10px;
+    background:
+      linear-gradient(135deg, transparent 45%, var(--muted) 45% 55%, transparent 55%),
+      linear-gradient(135deg, transparent 70%, var(--muted) 70% 80%, transparent 80%);
+    opacity: 0.5;
+  }
+
+  /* ── Controls ───────────────────────────────────────── */
+
+  .controls {
+    width: min(720px, calc(100vw - 32px));
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 10px 12px;
+    background: rgba(18, 18, 26, 0.7);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .controls .label { letter-spacing: 0.5px; text-transform: uppercase; font-size: 9px; }
+
+  .swatches { display: flex; gap: 7px; }
+
+  .swatch {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    outline: 1px solid rgba(255, 255, 255, 0.14);
+    transition: transform 0.15s, border-color 0.15s;
+  }
+
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.active { border-color: #fff; }
+
+  .seg {
+    display: flex;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .seg button {
+    padding: 4px 9px;
+    font-size: 9px;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+  }
+
+  .seg button.active { background: var(--accent-soft); color: var(--text); }
+
+  .ghost {
+    padding: 4px 9px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-size: 9px;
+    letter-spacing: 0.4px;
+    color: var(--muted);
+  }
+
+  .ghost:hover { color: var(--text); border-color: var(--accent); }
+  .ghost.active { background: var(--accent-soft); color: var(--text); border-color: var(--accent); }
+
+  .controls .hint { margin-left: auto; opacity: 0.7; }
+
+  /* ── Annotations ────────────────────────────────────── */
+
+  .annotations-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+    display: none;
+  }
+
+  .window.annotated .annotations-layer { display: block; }
+
+  .anno-ring {
+    position: absolute;
+    border: 1px dashed var(--accent);
+    border-radius: 6px;
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.08);
+  }
+
+  .anno-badge {
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 9px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+  }
+
+  .anno-legend {
+    width: min(720px, calc(100vw - 32px));
+    display: none;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+    background: rgba(139, 92, 246, 0.06);
+    border: 1px dashed rgba(139, 92, 246, 0.5);
+    border-radius: 6px;
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .anno-legend.show { display: flex; }
+
+  .anno-legend b {
+    display: inline-grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 8px;
+    font-weight: 700;
+    vertical-align: -3px;
+  }
+
+  /* ── Notes ──────────────────────────────────────────── */
+
+  .notes {
+    width: min(720px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 10px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .notes strong { color: var(--text); font-weight: 600; }
+
+  .notes .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  .chip {
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(18, 18, 26, 0.6);
+    font-size: 9px;
+  }
+
+  .toast {
+    position: fixed;
+    right: 22px;
+    bottom: 22px;
+    padding: 10px 12px;
+    background: #12121a;
+    border: 1px solid var(--line);
+    border-left: 2px solid var(--accent);
+    border-radius: 4px;
+    font-size: 10px;
+    color: var(--text);
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+    z-index: 99;
+  }
+
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  @media (max-width: 780px) {
+    body { padding: 16px 10px 32px; }
+    .controls, .notes { width: 100%; }
+    .anno-legend { width: 100%; }
+    .brand { font-size: 13px; }
+    .search { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+
+  <div class="window-wrap" id="window-wrap">
+  <div class="window" id="window">
+
+    <header class="topbar">
+      <div class="logo">b</div>
+      <div class="brand">boyfinityUI</div>
+
+      <div class="search">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        Search
+      </div>
+
+      <div class="drag">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v18M3 12h18M12 3l-2 2m2-2 2 2M21 12l-2-2m2 2-2 2M12 21l-2-2m2 2 2-2M3 12l2-2m-2 2 2 2"/></svg>
+      </div>
+    </header>
+
+    <div class="body">
+
+      <aside class="sidebar">
+
+        <nav class="tabs">
+          <button class="tab active" data-tab="combat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/></svg>
+            Combat
+          </button>
+          <button class="tab" data-tab="visuals">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+            Visuals
+          </button>
+          <button class="tab" data-tab="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+            Settings
+            <span class="sub">4</span>
+          </button>
+        </nav>
+
+        <div class="profile" id="profile">
+          <div class="avatar" id="avatar">M<span class="status"></span></div>
+          <div class="identity">
+            <div class="name" id="profile-name">mahi</div>
+            <div class="tag" id="profile-tag">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m3 8 4 3 5-7 5 7 4-3-2 11H5L3 8Z"/></svg>
+              PREMIUM
+            </div>
+          </div>
+          <button class="eye" id="eye-btn" title="Name sensor">
+            <svg id="eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          </button>
+        </div>
+
+      </aside>
+
+      <main class="content">
+
+        <!-- Combat -->
+        <section class="page active" data-page="combat">
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                Aimbot
+                <span class="desc">combat</span>
+              </header>
+              <div class="rows">
+                <div class="row">
+                  <span class="grow">Enable aimbot</span>
+                  <button class="switch on" data-toggle></button>
+                </div>
+                <div class="slider-row">
+                  <div class="slider-head"><span>FOV</span><span class="val">80°</span></div>
+                  <div class="track"><div class="fill" style="width:22%"></div><div class="knob" style="left:22%"></div></div>
+                </div>
+                <div class="row">
+                  <span class="grow">Hitbox</span>
+                  <button class="select">Head
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="grow">Smoothing</span>
+                  <button class="select">0.35
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="divider"></div>
+                <div class="row plain">
+                  <button class="check on">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 13 4 4L19 7"/></svg>
+                  </button>
+                  <span class="grow">Visible check</span>
+                </div>
+                <div class="row plain">
+                  <button class="check">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="m5 13 4 4L19 7"/></svg>
+                  </button>
+                  <span class="grow">Auto wall</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M4 12h16M12 4v16"/></svg>
+                Triggerbot
+                <span class="desc">input</span>
+              </header>
+              <div class="rows">
+                <div class="row">
+                  <span class="grow">Enabled</span>
+                  <button class="switch" data-toggle></button>
+                </div>
+                <div class="row">
+                  <span class="grow">Delay</span>
+                  <button class="select">120 ms
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="grow">Burst limit</span>
+                  <button class="select">3
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="divider"></div>
+                <div class="mini-label">Only fire when hit chance is above threshold.</div>
+                <div class="row">
+                  <span class="grow">Hit chance</span>
+                  <button class="select">72%
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Visuals -->
+        <section class="page" data-page="visuals">
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+                Player ESP
+                <span class="desc">render</span>
+              </header>
+              <div class="rows">
+                <div class="row">
+                  <span class="grow">Enable ESP</span>
+                  <button class="switch on" data-toggle></button>
+                </div>
+                <div class="row">
+                  <span class="grow">Show names</span>
+                  <button class="switch on" data-toggle></button>
+                </div>
+                <div class="row">
+                  <span class="grow">Bounding boxes</span>
+                  <button class="switch on" data-toggle></button>
+                </div>
+                <div class="row">
+                  <span class="grow">Health bar</span>
+                  <button class="switch on" data-toggle></button>
+                </div>
+                <div class="row">
+                  <span class="grow">Distance</span>
+                  <button class="switch" data-toggle></button>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/><circle cx="12" cy="12" r="3"/></svg>
+                Sensor preview
+                <span class="desc">live</span>
+              </header>
+              <div class="rows">
+                <div class="esp-demo">
+                  <div class="esp-box a">
+                    <span class="esp-name" data-esp-name="NoobMaster69">NoobMaster69</span>
+                    <span class="esp-hp"></span>
+                  </div>
+                  <div class="esp-box b">
+                    <span class="esp-name" data-esp-name="mahi">mahi</span>
+                    <span class="esp-hp" style="height:52%"></span>
+                  </div>
+                </div>
+                <div class="mini-label">Toggle the eye in the profile card to mask these names.</div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+        <!-- Settings -->
+        <section class="page" data-page="settings">
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+                Appearance
+                <span class="desc">theme</span>
+              </header>
+              <div class="rows">
+                <div class="row">
+                  <span class="grow">Accent</span>
+                  <button class="select">Boyfinity
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="grow">Corner radius</span>
+                  <button class="select">6 px
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="row">
+                  <span class="grow">Notifications</span>
+                  <button class="select">Right
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <div class="divider"></div>
+                <button class="button-row">Save config</button>
+                <button class="button-row">Unload</button>
+              </div>
+            </section>
+          </div>
+
+          <div class="col">
+            <section class="groupbox">
+              <header>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4M20 12H4M20 17H4"/></svg>
+                Identity
+                <span class="desc">profile</span>
+              </header>
+              <div class="rows">
+                <div class="mini-label">Profile card lives at the bottom of the sidebar.</div>
+                <div class="row plain">
+                  <span class="grow">Roblox user</span>
+                  <span class="muted">mahi</span>
+                </div>
+                <div class="row plain">
+                  <span class="grow">Tier</span>
+                  <span class="muted" id="tier-readout">Premium</span>
+                </div>
+                <div class="row plain">
+                  <span class="grow">Name sensor</span>
+                  <span class="muted" id="sensor-readout">Off</span>
+                </div>
+              </div>
+            </section>
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <footer class="footer">
+      <span>boyfinityUI v1.0.0</span>
+      <span class="spacer"></span>
+      <span class="grip"></span>
+    </footer>
+
+    <div class="annotations-layer" id="annotations"></div>
+  </div>
+  </div>
+
+  <div class="controls">
+    <span class="label">Accent</span>
+    <div class="swatches">
+      <button class="swatch active" style="background:#8b5cf6" data-accent="#8b5cf6" title="Boyfinity"></button>
+      <button class="swatch" style="background:#38bdf8" data-accent="#38bdf8" title="Midnight"></button>
+      <button class="swatch" style="background:#f472b6" data-accent="#f472b6" title="Sakura"></button>
+      <button class="swatch" style="background:#34d399" data-accent="#34d399" title="Mint"></button>
+    </div>
+
+    <span class="label">Tier</span>
+    <div class="seg">
+      <button class="active" data-tier="premium">Premium</button>
+      <button data-tier="free">Free</button>
+    </div>
+
+    <button class="ghost" id="annotate-btn">Annotations</button>
+
+    <span class="hint">Click the eye — names mask everywhere.</span>
+  </div>
+
+  <div class="anno-legend" id="anno-legend">
+    <span><b>1</b>identity card</span>
+    <span><b>2</b>name sensor</span>
+    <span><b>3</b>tier tag</span>
+    <span><b>4</b>version + status</span>
+  </div>
+
+  <div class="notes">
+    <div><strong>What this preview adds over Obsidian:</strong> a persistent identity card, a one-click name sensor, and a tier tag that lives with the user instead of inside a settings tab.</div>
+    <div class="chips">
+      <span class="chip">profile card = sidebar bottom</span>
+      <span class="chip">eye = sensor names</span>
+      <span class="chip">tag = premium / free</span>
+      <span class="chip">theme tokens drive everything</span>
+    </div>
+    <div><strong>Still open:</strong> keybind badge on rows, config switcher in the footer, avatar ring for online state, compact mode below 96 px sidebar.</div>
+  </div>
+
+</div>
+
+<div class="toast" id="toast">Name sensor on</div>
+
+<script>
+  const root = document.documentElement;
+  const windowEl = document.getElementById('window');
+  const windowWrap = document.getElementById('window-wrap');
+  const eyeBtn = document.getElementById('eye-btn');
+  const eyeIcon = document.getElementById('eye-icon');
+  const nameEl = document.getElementById('profile-name');
+  const tagEl = document.getElementById('profile-tag');
+  const annotations = document.getElementById('annotations');
+  const toast = document.getElementById('toast');
+
+  const state = {
+    sensor: false,
+    premium: true,
+    annotated: false,
+  };
+
+  const eyeOpen = '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/>';
+  const eyeOff = '<path d="M2 12s3.5-6 10-6c2 0 3.8.6 5.3 1.5M22 12s-3.5 6-10 6c-2 0-3.8-.6-5.3-1.5"/><path d="m4 4 16 16"/>';
+
+  function mask(value) {
+    if (value.length <= 2) return value[0] + '••';
+    return value[0] + '•'.repeat(Math.min(value.length - 1, 6));
+  }
+
+  function renderSensor() {
+    eyeBtn.classList.toggle('on', state.sensor);
+    eyeIcon.innerHTML = state.sensor ? eyeOff : eyeOpen;
+
+    nameEl.textContent = state.sensor ? mask('mahi') : 'mahi';
+    nameEl.classList.toggle('masked', state.sensor);
+
+    document.querySelectorAll('[data-esp-name]').forEach((el) => {
+      const raw = el.dataset.espName;
+      el.textContent = state.sensor ? mask(raw) : raw;
+    });
+
+    const readout = document.getElementById('sensor-readout');
+    if (readout) readout.textContent = state.sensor ? 'On' : 'Off';
+  }
+
+  function renderTier() {
+    const premium = state.premium;
+    tagEl.classList.toggle('free', !premium);
+    tagEl.innerHTML = premium
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m3 8 4 3 5-7 5 7 4-3-2 11H5L3 8Z"/></svg>PREMIUM'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6 8-6s8 2 8 6"/></svg>FREE';
+
+    const readout = document.getElementById('tier-readout');
+    if (readout) readout.textContent = premium ? 'Premium' : 'Free';
+
+    document.querySelectorAll('[data-tier]').forEach((btn) => {
+      btn.classList.toggle('active', (btn.dataset.tier === 'premium') === premium);
+    });
+  }
+
+  function showToast(text) {
+    toast.textContent = text;
+    toast.classList.add('show');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => toast.classList.remove('show'), 1600);
+  }
+
+  eyeBtn.addEventListener('click', () => {
+    state.sensor = !state.sensor;
+    renderSensor();
+    showToast(state.sensor ? 'Name sensor on — names masked' : 'Name sensor off — names visible');
+  });
+
+  tagEl.addEventListener('click', () => {
+    state.premium = !state.premium;
+    renderTier();
+    showToast(state.premium ? 'Tier: premium' : 'Tier: free');
+  });
+
+  document.querySelectorAll('[data-tier]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      state.premium = btn.dataset.tier === 'premium';
+      renderTier();
+    });
+  });
+
+  document.querySelectorAll('[data-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => btn.classList.toggle('on'));
+  });
+
+  document.querySelectorAll('.check').forEach((btn) => {
+    btn.addEventListener('click', () => btn.classList.toggle('on'));
+  });
+
+  document.querySelectorAll('.tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('.page').forEach((page) => {
+        page.classList.toggle('active', page.dataset.page === tab.dataset.tab);
+      });
+    });
+  });
+
+  document.querySelectorAll('[data-accent]').forEach((swatch) => {
+    swatch.addEventListener('click', () => {
+      root.style.setProperty('--accent', swatch.dataset.accent);
+      const rgb = hexToRgb(swatch.dataset.accent);
+      root.style.setProperty('--accent-soft', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.14)`);
+      document.querySelectorAll('[data-accent]').forEach((s) => s.classList.toggle('active', s === swatch));
+      if (state.annotated) renderAnnotations();
+    });
+  });
+
+  function hexToRgb(hex) {
+    const value = parseInt(hex.slice(1), 16);
+    return { r: (value >> 16) & 255, g: (value >> 8) & 255, b: value & 255 };
+  }
+
+  // Annotations
+
+  let viewScale = 1;
+
+  function fitWindow() {
+    const available = Math.min(720, document.documentElement.clientWidth - 32);
+    viewScale = available / 720;
+
+    windowEl.style.transform = viewScale < 1 ? `scale(${viewScale})` : '';
+    windowEl.style.transformOrigin = 'top left';
+    windowWrap.style.width = 720 * viewScale + 'px';
+    windowWrap.style.height = 600 * viewScale + 'px';
+  }
+
+  const annoTargets = [
+    { el: () => document.getElementById('profile'), pos: 'top-right' },
+    { el: () => document.getElementById('eye-btn'), pos: 'bottom-right' },
+    { el: () => document.getElementById('profile-tag'), pos: 'bottom-left' },
+    { el: () => document.querySelector('.footer'), pos: 'top-right' },
+  ];
+
+  function renderAnnotations() {
+    annotations.innerHTML = '';
+    if (!state.annotated) return;
+
+    const base = windowEl.getBoundingClientRect();
+    const scale = viewScale || 1;
+    const localW = 720;
+
+    annoTargets.forEach((target, index) => {
+      const el = target.el();
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const left = (rect.left - base.left) / scale;
+      const top = (rect.top - base.top) / scale;
+      const width = rect.width / scale;
+      const height = rect.height / scale;
+
+      const ring = document.createElement('div');
+      ring.className = 'anno-ring';
+      ring.style.left = left - 3 + 'px';
+      ring.style.top = top - 3 + 'px';
+      ring.style.width = width + 6 + 'px';
+      ring.style.height = height + 6 + 'px';
+      annotations.appendChild(ring);
+
+      const badge = document.createElement('div');
+      badge.className = 'anno-badge';
+      badge.textContent = String(index + 1);
+
+      const onLeft = target.pos === 'bottom-left';
+      const onBottom = target.pos === 'bottom-right' || onLeft;
+
+      badge.style.left = (onLeft
+        ? left - 6
+        : Math.min(left + width - 6, localW - 14)) + 'px';
+      badge.style.top = (onBottom
+        ? top + height - 6
+        : Math.max(top - 6, 12)) + 'px';
+      annotations.appendChild(badge);
+    });
+  }
+
+  document.getElementById('annotate-btn').addEventListener('click', (event) => {
+    state.annotated = !state.annotated;
+    windowEl.classList.toggle('annotated', state.annotated);
+    event.currentTarget.classList.toggle('active', state.annotated);
+    document.getElementById('anno-legend').classList.toggle('show', state.annotated);
+    renderAnnotations();
+  });
+
+  window.addEventListener('resize', () => {
+    fitWindow();
+    if (state.annotated) renderAnnotations();
+  });
+
+  fitWindow();
+  renderSensor();
+  renderTier();
+</script>
+</body>
+</html>

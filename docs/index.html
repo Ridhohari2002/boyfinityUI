@@ -1602,6 +1602,15 @@ Boyfinity:DeleteConfig("main")
 
 local names = Boyfinity:ListConfigs()   -- { "main", "pvp", ... }</code></pre>
 
+        <h2>Autoload</h2>
+        <pre><code>Boyfinity:SetAutoload("main")        -- this config loads on start
+Boyfinity:GetAutoload()              -- "main"
+Boyfinity:ClearAutoload()
+
+-- once, after every element exists
+Boyfinity:LoadAutoloadConfig()</code></pre>
+        <p>The Settings tab ships a <strong>Save as autoload</strong> button that saves the named config and records it. The name is stored in <code>boyfinityUI/autoload.txt</code>, or in <code>getgenv().boyfinityUI_Autoload</code> without file access.</p>
+
         <h2>Export and import</h2>
         <pre><code>local blob = Boyfinity:ExportConfig()   -- JSON string
 Boyfinity:ImportConfig(blob)            -- true, or false + reason</code></pre>
@@ -1611,7 +1620,7 @@ Boyfinity:ImportConfig(blob)            -- true, or false + reason</code></pre>
         <p>Every entry in <code>Boyfinity.Options</code> and <code>Boyfinity.Toggles</code>, keyed by the index you passed to the element. Colors are stored as RGB and restored as <code>Color3</code>. Multi-dropdowns keep their set shape.</p>
 
         <h2>Where it lives</h2>
-        <p>With <code>writefile</code> available, configs go to <code>boyfinityUI/&lt;name&gt;.json</code>. Without file access they are kept in <code>getgenv().boyfinityUI_Configs</code> for the session.</p>
+        <p>With <code>writefile</code> available, configs go to <code>boyfinityUI/&lt;name&gt;.json</code> and the autoload name to <code>boyfinityUI/autoload.txt</code>. Without file access they are kept in <code>getgenv().boyfinityUI_Configs</code> and <code>getgenv().boyfinityUI_Autoload</code> for the session.</p>
 
         <h2>Manual control</h2>
         <pre><code>local data = Boyfinity.Library:GetConfig()

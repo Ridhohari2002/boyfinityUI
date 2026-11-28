@@ -203,6 +203,23 @@ ConfigBox:AddButton({
 })
 
 ConfigBox:AddButton({
+    Text = "Save as autoload",
+    Func = function()
+        local Name = Boyfinity.Options.ConfigName.Value
+        local Ok = Boyfinity:SaveConfig(Name)
+        if Ok then
+            Boyfinity:SetAutoload(Name)
+        end
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        Boyfinity:Notify({
+            Title = "Config",
+            Description = Ok and ("Autoload set: " .. tostring(Name)) or "Save failed.",
+            Time = 3,
+        })
+    end,
+})
+
+ConfigBox:AddButton({
     Text = "Load config",
     Func = function()
         local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
@@ -286,3 +303,6 @@ AboutBox:AddButton({
         Boyfinity:Unload()
     end,
 })
+
+-- Apply the autoload config last, after every element exists.
+Boyfinity:LoadAutoloadConfig()

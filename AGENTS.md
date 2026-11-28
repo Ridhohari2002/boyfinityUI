@@ -140,12 +140,19 @@ local Library = Boyfinity.Library      -- alias if old code calls Library:Notify
 ```lua
 Boyfinity:SaveConfig("main")           -- returns ok, err
 Boyfinity:LoadConfig("main")
+Boyfinity:ListConfigs()
+Boyfinity:DeleteConfig("main")
+
+Boyfinity:SetAutoload("main")          -- this config loads on start
+Boyfinity:LoadAutoloadConfig()         -- call once, after every element exists
+Boyfinity:GetAutoload()
+Boyfinity:ClearAutoload()
 
 local data = Boyfinity.Library:GetConfig()
 Boyfinity.Library:ApplyConfig(data)
 ```
 
-With `writefile`: `boyfinityUI/<name>.json`. Without it: `getgenv().boyfinityUI_Configs`.
+With `writefile`: `boyfinityUI/<name>.json`, autoload name in `boyfinityUI/autoload.txt`. Without it: `getgenv().boyfinityUI_Configs` and `getgenv().boyfinityUI_Autoload`.
 
 ### Dialogs
 
@@ -344,6 +351,19 @@ ConfigBox:AddButton({
 })
 
 ConfigBox:AddButton({
+    Text = "Save as autoload",
+    Func = function()
+        local Name = Boyfinity.Options.ConfigName.Value
+        local Ok = Boyfinity:SaveConfig(Name)
+        if Ok then
+            Boyfinity:SetAutoload(Name)
+        end
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and ("Autoload set: " .. tostring(Name)) or "Save failed.", Time = 3 })
+    end,
+})
+
+ConfigBox:AddButton({
     Text = "Load config",
     Func = function()
         local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
@@ -402,8 +422,9 @@ Rules for this block:
 - **DPI is a multiplier.** Slider is percent; pass `Value / 100`. Range 0.5–2.0.
 - **`MenuKey` is bound in the core.** The keypicker only stores the key and forwards it with `Boyfinity:SetMenuKey`. No callback that hides the window.
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
-- **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `ExportConfig` / `ImportConfig`. No addon file.
-- **Watermark needs text.** `Library:SetWatermark("My Script")` before the toggle is used; the toggle only sets visibility.
+- **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
+- **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `boyfinityUI/autoload.txt`. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
+- **Watermark needs text.** `Library:SetWatermark("My Script")` before the toggle is used. The toggle creates the watermark on first enable if it does not exist yet, so it never no-ops.
 
 ---
 

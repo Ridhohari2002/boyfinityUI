@@ -557,6 +557,22 @@ function Boyfinity:DeleteConfig(Name)
     return Library:DeleteConfig(Name)
 end
 
+function Boyfinity:SetAutoload(Name)
+    return Library:SetAutoload(Name)
+end
+
+function Boyfinity:GetAutoload()
+    return Library:GetAutoload()
+end
+
+function Boyfinity:ClearAutoload()
+    return Library:ClearAutoload()
+end
+
+function Boyfinity:LoadAutoloadConfig()
+    return Library:LoadAutoloadConfig()
+end
+
 function Boyfinity:Unload()
     return Library:Unload()
 end

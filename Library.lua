@@ -1529,7 +1529,7 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         local Position = Select.AbsolutePosition - PopupLayer.AbsolutePosition
         local Width = math.max(120, Select.AbsoluteSize.X)
         local RowHeight = 24
-        local MaxRows = math.min(#Api.Options, 8)
+        local MaxRows = math.clamp(#Api.Options, 1, 8)
 
         local Popup = New("Frame", {
             BackgroundColor3 = S.MainColor,
@@ -1555,6 +1555,18 @@ function ElementFactory.Dropdown(Box, Idx, Info)
             Parent = Popup,
         })
         List(Scroll, 2)
+
+        if #Api.Options == 0 then
+            local Empty = Text(Scroll, {
+                Size = UDim2.new(1, -4, 0, RowHeight - 2),
+                Text = "No options",
+                TextSize = 10,
+                TextColor3 = S.MutedColor,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                ZIndex = 2,
+            })
+            Bind(Empty, { TextColor3 = "MutedColor" })
+        end
 
         for _, Option in Api.Options do
             local Entry = New("TextButton", {
@@ -1666,14 +1678,25 @@ function ElementFactory.Dropdown(Box, Idx, Info)
     end
 
     function Api:Refresh(Values, KeepValue)
+        if typeof(Values) ~= "table" then
+            Values = Api.Values
+        end
+        if typeof(Values) ~= "table" then
+            Values = {}
+        end
+
+        Api.Values = Values
         Api.Options = {}
-        for _, Value in Values or Api.Values do
+        for _, Value in Values do
             table.insert(Api.Options, Value)
         end
+
         if not KeepValue then
             Api:SetValue(Api.Multi and {} or Api.Options[1], true)
         end
+
         DisplayValue()
+        return Api.Options
     end
 
     Api:Refresh(Api.Values, true)
@@ -3674,6 +3697,14 @@ local function ConfigPath(Name)
     return "boyfinityUI/" .. tostring(Name) .. ".json"
 end
 
+local AutoloadPath = "boyfinityUI/autoload.txt"
+
+local function EnsureConfigFolder()
+    if makefolder and isfolder and not isfolder("boyfinityUI") then
+        pcall(makefolder, "boyfinityUI")
+    end
+end
+
 function Library:SaveConfig(Name)
     Name = Name or "default"
     local Ok, Encoded = pcall(function()
@@ -3684,10 +3715,7 @@ function Library:SaveConfig(Name)
     end
 
     if writefile then
-        local Folder = "boyfinityUI"
-        if makefolder and not (isfolder and isfolder(Folder)) then
-            pcall(makefolder, Folder)
-        end
+        EnsureConfigFolder()
         local Success, Err = pcall(writefile, ConfigPath(Name), Encoded)
         if Success then
             return true
@@ -3797,6 +3825,53 @@ function Library:DeleteConfig(Name)
     end
 
     return false
+end
+
+function Library:SetAutoload(Name)
+    Name = tostring(Name or "")
+
+    if Name == "" then
+        return Library:ClearAutoload()
+    end
+
+    getgenv().boyfinityUI_Autoload = Name
+
+    if writefile then
+        EnsureConfigFolder()
+        pcall(writefile, AutoloadPath, Name)
+    end
+
+    return true
+end
+
+function Library:GetAutoload()
+    if readfile and isfile and isfile(AutoloadPath) then
+        local Ok, Content = pcall(readfile, AutoloadPath)
+        if Ok and Content then
+            local Name = tostring(Content):match("^%s*(.-)%s*$")
+            if Name ~= "" then
+                return Name
+            end
+        end
+    end
+
+    return getgenv().boyfinityUI_Autoload
+end
+
+function Library:ClearAutoload()
+    getgenv().boyfinityUI_Autoload = nil
+    if delfile and isfile and isfile(AutoloadPath) then
+        pcall(delfile, AutoloadPath)
+    end
+    return true
+end
+
+function Library:LoadAutoloadConfig()
+    local Name = Library:GetAutoload()
+    if not Name or Name == "" then
+        return false, "no autoload"
+    end
+    return Library:LoadConfig(Name)
 end
 
 --// unload \\--
@@ -4029,19 +4104,35 @@ function Library:SetSnapping()
 end
 
 function Library:SetWatermark(TextValue)
+    TextValue = tostring(TextValue or Library.WatermarkText or "boyfinityUI")
+    Library.WatermarkText = TextValue
+
     if not Library.Watermark then
         Library.Watermark = Library:AddDraggableLabel(TextValue)
         Library.Watermark.Frame.Position = UDim2.fromOffset(12, 12)
     else
         Library.Watermark:SetText(TextValue)
     end
+
+    if Library.WatermarkVisible == false then
+        Library.Watermark:SetVisible(false)
+    end
+
     return Library.Watermark
 end
 
 function Library:SetWatermarkVisibility(Visible)
-    if Library.Watermark then
-        Library.Watermark:SetVisible(Visible)
+    Library.WatermarkVisible = Visible ~= false
+
+    if Library.WatermarkVisible and not Library.Watermark then
+        Library:SetWatermark(Library.WatermarkText)
     end
+
+    if Library.Watermark then
+        Library.Watermark:SetVisible(Library.WatermarkVisible)
+    end
+
+    return Library.WatermarkVisible
 end
 
 return Library

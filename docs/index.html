@@ -700,6 +700,79 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
       `,
     },
 
+    loading: {
+      title: 'Loading',
+      group: 'Library',
+      html: `
+        <h1>Loading</h1>
+        <p class="lede">A standalone loading screen. Use it while the script checks a key, fetches configs, or scans the game.</p>
+
+        <h2>Create</h2>
+        <pre><code>local Loading = Library:CreateLoading({
+    Title = "boyfinityUI",
+    CurrentStep = 0,
+    TotalSteps = 4,
+    ShowSidebar = false,
+    AlwaysOnTop = true,
+})
+
+Loading:SetMessage("Checking key...")
+Loading:SetDescription("Step 1 of 4")
+Loading:SetCurrentStep(1)</code></pre>
+
+        <p>Only one loading screen can exist at a time. A second call warns and returns the active one.</p>
+
+        <h2>Options</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td><code>Title</code></td><td>string</td><td><code>"mspaint"</code></td></tr>
+            <tr><td><code>Icon</code></td><td>string or number</td><td>asset id</td></tr>
+            <tr><td><code>LoadingIcon</code></td><td>string or number</td><td>spinner</td></tr>
+            <tr><td><code>LoadingIconTweenTime</code></td><td>number</td><td><code>1</code></td></tr>
+            <tr><td><code>CurrentStep</code></td><td>number</td><td><code>0</code></td></tr>
+            <tr><td><code>TotalSteps</code></td><td>number</td><td><code>10</code></td></tr>
+            <tr><td><code>ShowSidebar</code></td><td>boolean</td><td><code>false</code></td></tr>
+            <tr><td><code>AlwaysOnTop</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>WindowWidth</code> / <code>WindowHeight</code></td><td>number</td><td><code>450</code> / <code>275</code></td></tr>
+          </tbody>
+        </table>
+
+        <h2>Methods</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SetMessage(text)</code></td><td>Main status line.</td></tr>
+            <tr><td><code>SetDescription(text)</code></td><td>Small line under the message.</td></tr>
+            <tr><td><code>SetCurrentStep(n)</code></td><td>Updates the progress bar.</td></tr>
+            <tr><td><code>SetTotalSteps(n)</code></td><td>Sets the denominator.</td></tr>
+            <tr><td><code>SetLoadingIcon(icon)</code></td><td>Lucide name or asset id.</td></tr>
+            <tr><td><code>SetLoadingIconColor(color)</code></td><td>Spinner tint.</td></tr>
+            <tr><td><code>ShowSidebarPage(bool)</code></td><td>Switches to the sidebar layout.</td></tr>
+            <tr><td><code>ShowErrorPage(bool)</code></td><td>Switches to the error layout.</td></tr>
+            <tr><td><code>SetErrorMessage(text)</code></td><td>Error body text.</td></tr>
+            <tr><td><code>SetErrorButtons(buttons)</code></td><td>Error footer buttons.</td></tr>
+            <tr><td><code>SetWindowHeight(px)</code></td><td>Manual sizing.</td></tr>
+            <tr><td><code>Destroy()</code></td><td>Removes the screen.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Error state</h2>
+        <pre><code>Loading:ShowErrorPage(true)
+Loading:SetErrorMessage("Key expired.")
+
+Loading:SetErrorButtons({
+    { Title = "Retry", Variant = "Primary", Callback = function() end },
+    { Title = "Close", Variant = "Ghost", Callback = function() Loading:Destroy() end },
+})</code></pre>
+
+        <h2>Finish</h2>
+        <pre><code>Loading:Destroy()</code></pre>
+
+        <div class="callout"><span class="k">Note</span><span>The error buttons use the same variants as dialogs: <code>Primary</code>, <code>Secondary</code>, <code>Destructive</code>, <code>Ghost</code>.</span></div>
+      `,
+    },
+
     tabs: {
       title: 'Tabs',
       group: 'Structure',
@@ -1210,6 +1283,285 @@ Boyfinity:SetTheme("Mint")</code></pre>
       `,
     },
 
+    dialogs: {
+      title: 'Dialogs',
+      group: 'Library',
+      html: `
+        <h1>Dialogs</h1>
+        <p class="lede">Modal panels with a title, description, custom content, and footer buttons. Created on the window and shown immediately.</p>
+
+        <h2>Create</h2>
+        <pre><code>local Dialog = Window:AddDialog("KeyExpired", {
+    Title = "Key expired",
+    Description = "Renew to keep using the script.",
+    AutoDismiss = false,
+    OutsideClickDismiss = false,
+    FooterButtons = {
+        { Id = "Renew", Title = "Renew", Variant = "Primary", Callback = function(dialog)
+            dialog:Dismiss()
+        end },
+        { Id = "Later", Title = "Later", Variant = "Ghost", Callback = function(dialog)
+            dialog:Dismiss()
+        end },
+    },
+})</code></pre>
+
+        <p>The dialog is registered in <code>Library.Dialogues[Idx]</code> and returned. <code>AutoDismiss</code> closes it after any footer button fires; <code>OutsideClickDismiss</code> closes it on backdrop click.</p>
+
+        <h2>Options</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Default</th></tr></thead>
+          <tbody>
+            <tr><td><code>Title</code></td><td>string</td><td><code>"Dialog"</code></td></tr>
+            <tr><td><code>Description</code></td><td>string</td><td><code>"Description"</code></td></tr>
+            <tr><td><code>AutoDismiss</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>OutsideClickDismiss</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>FooterButtons</code></td><td>table</td><td><code>{}</code></td></tr>
+          </tbody>
+        </table>
+
+        <h2>Footer button</h2>
+        <table>
+          <thead><tr><th>Key</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>Id</code></td><td>string</td><td>Stable key, used by remove and disable.</td></tr>
+            <tr><td><code>Title</code></td><td>string</td><td>Button label.</td></tr>
+            <tr><td><code>Callback</code></td><td>function</td><td>Receives the dialog.</td></tr>
+            <tr><td><code>Variant</code></td><td>string</td><td><code>Primary</code>, <code>Secondary</code>, <code>Destructive</code>, <code>Ghost</code>.</td></tr>
+            <tr><td><code>Order</code></td><td>number</td><td>Layout order.</td></tr>
+            <tr><td><code>WaitTime</code></td><td>number</td><td>Cooldown before the button is clickable.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Methods</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SetTitle(text)</code></td><td>Replaces the title.</td></tr>
+            <tr><td><code>SetDescription(text)</code></td><td>Replaces the body text.</td></tr>
+            <tr><td><code>AddFooterButton(id, info)</code></td><td>Adds or replaces a footer button.</td></tr>
+            <tr><td><code>RemoveFooterButton(id)</code></td><td>Removes one.</td></tr>
+            <tr><td><code>SetButtonDisabled(id, bool)</code></td><td>Greys a button out.</td></tr>
+            <tr><td><code>SetButtonOrder(id, order)</code></td><td>Reorders buttons.</td></tr>
+            <tr><td><code>Resize()</code></td><td>Recalculates width from content.</td></tr>
+            <tr><td><code>Dismiss()</code></td><td>Closes and cleans up.</td></tr>
+          </tbody>
+        </table>
+
+        <div class="callout"><span class="k">Tip</span><span>Dialog content is a groupbox-style container. Element adders such as <code>AddLabel</code> and <code>AddInput</code> work on <code>Dialog</code> too.</span></div>
+      `,
+    },
+
+    overlays: {
+      title: 'Overlays',
+      group: 'Library',
+      html: `
+        <h1>Overlays</h1>
+        <p class="lede">Floating, draggable pieces that live above the game: labels, buttons, and custom menus.</p>
+
+        <h2>Draggable labels</h2>
+        <pre><code>local RunService = game:GetService("RunService")
+local Watermark = Library:AddDraggableLabel("boyfinityUI")
+
+local frames, elapsed, fps = 0, 0, 60
+
+RunService.RenderStepped:Connect(function(dt)
+    frames += 1
+    elapsed += dt
+
+    if elapsed >= 1 then
+        fps = frames
+        frames = 0
+        elapsed = 0
+    end
+
+    Watermark:SetText(("boyfinityUI | %d fps"):format(fps))
+end)</code></pre>
+
+        <table>
+          <thead><tr><th>Arg</th><th>Type</th><th>Notes</th></tr></thead>
+          <tbody>
+            <tr><td><code>Text</code></td><td>string</td><td>Initial label.</td></tr>
+            <tr><td><code>Icon</code></td><td>string or number</td><td>Lucide name or asset id.</td></tr>
+            <tr><td><code>IconPosition</code></td><td>string</td><td><code>"Left"</code> or <code>"Right"</code>.</td></tr>
+          </tbody>
+        </table>
+
+        <p>Methods: <code>SetText</code>, <code>SetIcon</code>, <code>SetIconPosition</code>, <code>SetVisible</code>, <code>Destroy</code>.</p>
+
+        <h2>Draggable buttons</h2>
+        <pre><code>local Button = Library:AddDraggableButton("Click me", function(self)
+    print("clicked", self)
+end)</code></pre>
+
+        <p>Arguments: text, callback, exclude DPI scaling, icon, icon position. Methods: <code>SetText</code>, <code>Destroy</code>.</p>
+
+        <h2>Draggable menus</h2>
+        <pre><code>local Holder, Container = Library:AddDraggableMenu("Stats")
+
+local Label = Instance.new("TextLabel")
+Label.Text = "Hello from the menu"
+Label.Size = UDim2.fromOffset(160, 24)
+Label.BackgroundTransparency = 1
+Label.TextColor3 = Color3.new(1, 1, 1)
+Label.ZIndex = 11
+Label.Parent = Container</code></pre>
+
+        <p><code>AddDraggableMenu</code> returns the outer frame and a padded container with a list layout. Children need <code>ZIndex</code> 10 or higher, because the menu itself renders at 10.</p>
+
+        <div class="callout"><span class="k">Note</span><span>Overlays are independent of the window. They stay visible when the menu is closed, which makes them good for watermarks and quick actions.</span></div>
+      `,
+    },
+
+    'keybind-menu': {
+      title: 'Keybind Menu',
+      group: 'Library',
+      html: `
+        <h1>Keybind Menu</h1>
+        <p class="lede">A floating list of every registered keybind and its state. Created with the window, hidden by default.</p>
+
+        <h2>Show it</h2>
+        <pre><code>Library.KeybindFrame.Visible = true</code></pre>
+
+        <p><code>Library.KeybindFrame</code> and <code>Library.KeybindMenu</code> exist only after <code>CreateWindow</code>.</p>
+
+        <h2>Toggle checkboxes</h2>
+        <pre><code>Library.ShowToggleFrameInKeybinds = true</code></pre>
+
+        <p>When true, toggle-mode keybinds get a tap-friendly checkbox in the menu. <code>Press</code> mode keybinds always render as buttons.</p>
+
+        <h2>Methods</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SetCollapsed(bool)</code></td><td>Hides the list, keeps the title bar.</td></tr>
+            <tr><td><code>ToggleCollapsed()</code></td><td>Flips it.</td></tr>
+            <tr><td><code>SetVisibilityControl(bool)</code></td><td>Shows the settings icon for per-keybind visibility.</td></tr>
+            <tr><td><code>SetSettingsOpen(bool)</code></td><td>Opens the Visible Keybinds panel.</td></tr>
+            <tr><td><code>ToggleSettings()</code></td><td>Flips it.</td></tr>
+            <tr><td><code>RefreshSettings()</code></td><td>Rebuilds the visibility list.</td></tr>
+            <tr><td><code>Destroy()</code></td><td>Removes the menu.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Example</h2>
+        <pre><code>MenuGroup:AddToggle("KeybindMenuOpen", {
+    Text = "Open keybind menu",
+    Default = Library.KeybindFrame.Visible,
+    Callback = function(value)
+        Library.KeybindFrame.Visible = value
+    end,
+})
+
+MenuGroup:AddToggle("KeybindMenuVisibility", {
+    Text = "Per-keybind visibility",
+    Default = false,
+    Callback = function(value)
+        Library.KeybindMenu:SetVisibilityControl(value)
+    end,
+})</code></pre>
+
+        <div class="callout"><span class="k">Note</span><span>Keybinds with <code>NoUI = true</code> never appear in the menu or the visibility panel.</span></div>
+      `,
+    },
+
+    utility: {
+      title: 'Utility',
+      group: 'Library',
+      html: `
+        <h1>Utility</h1>
+        <p class="lede">Helpers that ship with the library: cursor, icons, images, lifecycle, theme registry, and color math.</p>
+
+        <h2>Custom cursor</h2>
+        <pre><code>Library.ShowCustomCursor = true
+
+Library.Cursor:ChangeCrossColor(Color3.fromRGB(255, 80, 80))
+Library.Cursor:ChangeIcon("crosshair")
+Library.Cursor:ChangeIconColor(Color3.fromRGB(80, 255, 120))
+Library.Cursor:ChangeIconSize(UDim2.fromOffset(32, 32))
+
+Library.Cursor:ResetCursor()</code></pre>
+
+        <p>Methods: <code>ChangeCrossColor</code>, <code>ResetCross</code>, <code>ChangeIcon</code>, <code>ChangeIconColor</code>, <code>ChangeIconSize</code>, <code>ResetIcon</code>, <code>ResetCursor</code>.</p>
+
+        <h2>Icons</h2>
+        <pre><code>local Icon = Library:GetCustomIcon("settings")
+
+local Label = Library:CreateIcon(Icon, {
+    ImageColor3 = "AccentColor",
+    Size = UDim2.fromOffset(16, 16),
+    Parent = MyFrame,
+})</code></pre>
+
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SetIconModule(module)</code></td><td>Swaps the icon provider. Call before creating UI.</td></tr>
+            <tr><td><code>GetIcon(name)</code></td><td>Lucide icon table or nil.</td></tr>
+            <tr><td><code>GetCustomIcon(name)</code></td><td>Also accepts asset ids and URLs.</td></tr>
+            <tr><td><code>CreateIcon(icon, props, isButton)</code></td><td>Builds the correct label or button class.</td></tr>
+            <tr><td><code>ApplyIcon(target, icon)</code></td><td>Replaces an existing icon and returns it.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>ImageManager</h2>
+        <pre><code>Library.ImageManager.AddAsset("logo", 95816097006870, "https://example.com/logo.png")
+local asset = Library.ImageManager.GetAsset("logo")</code></pre>
+
+        <p><code>AddAsset</code>, <code>GetAsset</code>, <code>DownloadAsset</code>. Needs <code>writefile</code> and <code>getcustomasset</code>; otherwise it falls back to the asset id.</p>
+
+        <h2>Lifecycle</h2>
+        <pre><code>Library:OnUnload(function()
+    print("unloaded")
+end)
+
+Library:GiveSignal(RunService.RenderStepped:Connect(function() end))
+Library:Toggle()</code></pre>
+
+        <p><code>GiveSignal</code> ties a connection to unload. <code>Unload</code> disconnects signals, fires callbacks, and destroys the UI.</p>
+
+        <h2>Theme and registry</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SetFont(font)</code></td><td>Applies a Font or Enum.Font everywhere.</td></tr>
+            <tr><td><code>SetNotifySide(side)</code></td><td><code>Left</code>, <code>Right</code>, or a corner name.</td></tr>
+            <tr><td><code>SetDPIScale(percent)</code></td><td><code>100</code> is normal.</td></tr>
+            <tr><td><code>AddToRegistry(instance, map)</code></td><td>Auto-updates properties on theme change.</td></tr>
+            <tr><td><code>RemoveFromRegistry(instance)</code></td><td>Stops tracking.</td></tr>
+            <tr><td><code>UpdateColorsUsingRegistry()</code></td><td>Re-applies the current scheme.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Color helpers</h2>
+        <pre><code>local lighter = Library:GetLighterColor(Library.Scheme.MainColor)
+local darker = Library:GetDarkerColor(Library.Scheme.MainColor)
+local shifted = Library:GetBetterColor(Color3.new(1, 0, 0), 0.1)</code></pre>
+
+        <h2>Misc</h2>
+        <table>
+          <thead><tr><th>Method</th><th>Does</th></tr></thead>
+          <tbody>
+            <tr><td><code>SafeCallback(fn, ...)</code></td><td>pcall wrapper, notifies when <code>NotifyOnError</code> is on.</td></tr>
+            <tr><td><code>GetTextBounds(text, font, size, width?)</code></td><td>Returns width and height.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Properties</h2>
+        <table>
+          <thead><tr><th>Property</th><th>Type</th></tr></thead>
+          <tbody>
+            <tr><td><code>Toggled</code></td><td>boolean</td></tr>
+            <tr><td><code>Unloaded</code></td><td>boolean</td></tr>
+            <tr><td><code>ForceCheckbox</code></td><td>boolean</td></tr>
+            <tr><td><code>NotifyOnError</code></td><td>boolean</td></tr>
+            <tr><td><code>IsMobile</code></td><td>boolean</td></tr>
+            <tr><td><code>Scheme</code></td><td>table</td></tr>
+          </tbody>
+        </table>
+      `,
+    },
+
     notifications: {
       title: 'Notifications',
       group: 'Library',
@@ -1217,12 +1569,14 @@ Boyfinity:SetTheme("Mint")</code></pre>
         <h1>Notifications</h1>
         <p class="lede">Toast messages, side configurable.</p>
 
+        <h2>Usage</h2>
         <pre><code>Boyfinity:Notify({
     Title = "Loaded",
     Description = "boyfinityUI is ready.",
     Time = 4,
 })</code></pre>
 
+        <h2>Side</h2>
         <p>Set the side with <code>Library:SetNotifySide("Left")</code> or the <code>NotifySide</code> window option.</p>
       `,
     },
@@ -1268,10 +1622,11 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
 
   const order = [
     'getting-started', 'installation', 'structure',
-    'window', 'tabs', 'groupboxes', 'tabboxes',
+    'window', 'loading', 'notifications', 'dialogs', 'overlays', 'keybind-menu', 'utility',
+    'tabs', 'groupboxes', 'tabboxes',
     'labels', 'buttons', 'toggles', 'checkboxes', 'inputs', 'sliders', 'dropdowns', 'keybinds', 'colorpickers', 'dividers', 'images',
     'profile-bar', 'name-sensor', 'themes',
-    'notifications', 'savemanager', 'thememanager',
+    'savemanager', 'thememanager',
   ];
 
   const navEl = document.getElementById('nav');

@@ -106,11 +106,11 @@ local function Pad(Object, Left, Right, Top, Bottom)
     })
 end
 
-local function List(Object, Padding, Horizontal, Align)
+local function List(Object, Padding, Horizontal, Align, VerticalAlign)
     return New("UIListLayout", {
         FillDirection = Horizontal and Enum.FillDirection.Horizontal or Enum.FillDirection.Vertical,
         HorizontalAlignment = Align or Enum.HorizontalAlignment.Left,
-        VerticalAlignment = Enum.VerticalAlignment.Center,
+        VerticalAlignment = VerticalAlign or Enum.VerticalAlignment.Top,
         Padding = UDim.new(0, Padding or 0),
         SortOrder = Enum.SortOrder.LayoutOrder,
         Parent = Object,
@@ -554,7 +554,7 @@ function Library:AddDraggableLabel(TextValue, IconName, IconPosition)
     Stroke(Frame, S.OutlineColor)
     Pad(Frame, 8, 8, 0, 0)
     Bind(Frame, { BackgroundColor3 = "MainColor" })
-    List(Frame, 6, true)
+    List(Frame, 6, true, nil, Enum.VerticalAlignment.Center)
     MakeDraggable(Frame)
 
     if IconName then
@@ -606,7 +606,7 @@ function Library:AddDraggableButton(TextValue, Callback, IconName)
     Stroke(Frame, S.OutlineColor)
     Pad(Frame, 8, 8, 0, 0)
     Bind(Frame, { BackgroundColor3 = "MainColor" })
-    List(Frame, 6, true)
+    List(Frame, 6, true, nil, Enum.VerticalAlignment.Center)
     MakeDraggable(Frame)
 
     if IconName then
@@ -2329,7 +2329,7 @@ local function MakeGroupbox(Parent, Info)
         Size = UDim2.fromScale(1, 1),
         Parent = Header,
     })
-    List(TitleHolder, 6, true)
+    List(TitleHolder, 6, true, nil, Enum.VerticalAlignment.Center)
 
     local IconHolder
     if Info.IconName then
@@ -2444,7 +2444,7 @@ local function MakeTabbox(Parent)
         Parent = Holder,
     })
     Pad(Bar, 6, 6, 6, 6)
-    List(Bar, 4, true)
+    List(Bar, 4, true, nil, Enum.VerticalAlignment.Center)
 
     Line(Holder, 1)
 
@@ -3258,7 +3258,7 @@ function Library:CreateWindow(Info)
             Size = UDim2.new(1, 0, 0, 26),
             Parent = Card,
         })
-        List(Buttons, 6, true, Enum.HorizontalAlignment.Right)
+        List(Buttons, 6, true, Enum.HorizontalAlignment.Right, Enum.VerticalAlignment.Center)
 
         local function Close()
             Overlay:Destroy()
@@ -3412,7 +3412,7 @@ function Library:CreateLoading(Info)
         Size = UDim2.new(1, 0, 0, 30),
         Parent = Card,
     })
-    List(Header, 10, true)
+    List(Header, 10, true, nil, Enum.VerticalAlignment.Center)
 
     local IconHolder = New("Frame", {
         BackgroundTransparency = 1,
@@ -3543,7 +3543,7 @@ function Library:CreateLoading(Info)
         Size = UDim2.new(1, 0, 0, 26),
         Parent = ErrorFrame,
     })
-    List(ErrorButtons, 6, true)
+    List(ErrorButtons, 6, true, nil, Enum.VerticalAlignment.Center)
 
     function Api:ShowErrorPage(Visible)
         ErrorFrame.Visible = Visible == true

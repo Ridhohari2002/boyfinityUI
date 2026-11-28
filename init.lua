@@ -5,7 +5,7 @@
 ]]
 
 local Repo = (getgenv and getgenv().BoyfinityRepo)
-    or "https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/"
+    or "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 
 local Library = loadstring(game:HttpGet(Repo .. "Library.lua"))()
 local ThemeManager = loadstring(game:HttpGet(Repo .. "addons/ThemeManager.lua"))()

@@ -13,9 +13,7 @@ What it adds on top of the base library:
 ## Quick start
 
 ```lua
-getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/<you>/<repo>/main/"
-
-local Boyfinity = loadstring(game:HttpGet(getgenv().BoyfinityRepo .. "init.lua"))()
+local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/init.lua"))()
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",

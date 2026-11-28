@@ -533,8 +533,6 @@
 </footer>
 
 <script>
-  const REPO = 'https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/';
-
   const pages = {
     'getting-started': {
       title: 'Getting Started',
@@ -547,7 +545,7 @@
         <p>A window, tabs, groupboxes, and a full set of controls. On top of that, boyfinityUI adds a persistent profile card at the bottom of the sidebar: Roblox avatar, username, premium or free tag, and an eye button that toggles name masking across your script.</p>
 
         <h2>Quick start</h2>
-        <pre><code>local REPO = "https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/"
+        <pre><code>local REPO = "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 
 local Boyfinity = loadstring(game:HttpGet(REPO .. "init.lua"))()
 
@@ -600,10 +598,9 @@ Box:AddToggle("MyToggle", {
 </code></pre>
 
         <h2>Executor</h2>
-        <pre><code>getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/&lt;you&gt;/&lt;repo&gt;/main/"
-local Boyfinity = loadstring(game:HttpGet(getgenv().BoyfinityRepo .. "init.lua"))()</code></pre>
+        <pre><code>local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/init.lua"))()</code></pre>
 
-        <p>If you host under the default path, the override is optional. The loader falls back to the official repo constant.</p>
+        <p>The published repo works as is. Override <code>getgenv().BoyfinityRepo</code> before loading if you host a fork.</p>
 
         <h2>Local files</h2>
         <p>When testing from disk, set <code>BoyfinityRepo</code> to a local HTTP server or rewrite the loader to use <code>readfile</code>. The library itself is plain Luau and runs in Roblox Studio.</p>

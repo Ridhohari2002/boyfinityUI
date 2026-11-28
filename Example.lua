@@ -2,7 +2,7 @@
 -- Set your hosted repo before loading:
 -- getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/<you>/<repo>/main/"
 
-local Repo = getgenv().BoyfinityRepo or "https://raw.githubusercontent.com/boyfinity/boyfinityUI/main/"
+local Repo = getgenv().BoyfinityRepo or "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 local Boyfinity = loadstring(game:HttpGet(Repo .. "init.lua"))()
 local Library = Boyfinity.Library
 

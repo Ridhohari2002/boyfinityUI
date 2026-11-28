@@ -1522,10 +1522,6 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         end
     end
 
-    local function ClosePopup()
-        Library:ClosePopup()
-    end
-
     local function OpenPopup()
         if Api.Disabled then
             return
@@ -1576,6 +1572,21 @@ function ElementFactory.Dropdown(Box, Idx, Info)
             Bind(Empty, { TextColor3 = "MutedColor" })
         end
 
+        local function IsSelected(Option)
+            if Api.Multi then
+                return Api.Value[Option] == true
+            end
+            return Api.Value == Option
+        end
+
+        local Entries = {}
+
+        local function RefreshEntries()
+            for _, Entry in Entries do
+                Entry:Refresh()
+            end
+        end
+
         for _, Option in Api.Options do
             local Entry = New("TextButton", {
                 AutoButtonColor = false,
@@ -1595,28 +1606,34 @@ function ElementFactory.Dropdown(Box, Idx, Info)
                 ZIndex = 2,
             })
 
-            local Selected = if Api.Multi then Api.Value[Option] == true else Api.Value == Option
-            if Selected then
-                Entry.BackgroundColor3 = S.AccentColor
-                Entry.BackgroundTransparency = 0.86
-                local TickHolder = New("Frame", {
-                    AnchorPoint = Vector2.new(1, 0.5),
-                    BackgroundTransparency = 1,
-                    Position = UDim2.new(1, -4, 0.5, 0),
-                    Size = UDim2.fromOffset(10, 10),
-                    ZIndex = 2,
-                    Parent = Entry,
-                })
-                IconOrFallback("check", TickHolder, { Size = UDim2.fromScale(1, 1), ImageColor3 = S.AccentColor })
+            local TickHolder = New("Frame", {
+                AnchorPoint = Vector2.new(1, 0.5),
+                BackgroundTransparency = 1,
+                Position = UDim2.new(1, -4, 0.5, 0),
+                Size = UDim2.fromOffset(10, 10),
+                Visible = IsSelected(Option),
+                ZIndex = 2,
+                Parent = Entry,
+            })
+            IconOrFallback("check", TickHolder, { Size = UDim2.fromScale(1, 1), ImageColor3 = S.AccentColor })
+
+            local function RefreshEntry()
+                local Selected = IsSelected(Option)
+                Entry.BackgroundColor3 = Selected and S.AccentColor or S.MainColor
+                Entry.BackgroundTransparency = Selected and 0.86 or 0
+                TickHolder.Visible = Selected
             end
 
+            RefreshEntry()
+            table.insert(Entries, { Refresh = RefreshEntry })
+
             Entry.MouseEnter:Connect(function()
-                if not Selected then
+                if not IsSelected(Option) then
                     Entry.BackgroundColor3 = S.BackgroundColor
                 end
             end)
             Entry.MouseLeave:Connect(function()
-                if not Selected then
+                if not IsSelected(Option) then
                     Entry.BackgroundColor3 = S.MainColor
                 end
             end)
@@ -1629,8 +1646,8 @@ function ElementFactory.Dropdown(Box, Idx, Info)
                     SafeCallback(Api.Changed, Api.Value)
                 else
                     Api:SetValue(Option)
-                    ClosePopup()
                 end
+                RefreshEntries()
             end)
         end
 

@@ -1391,14 +1391,26 @@ end)</code></pre>
           </tbody>
         </table>
 
-        <p>Methods: <code>SetText</code>, <code>SetIcon</code>, <code>SetIconPosition</code>, <code>SetVisible</code>, <code>Destroy</code>.</p>
+        <p>Methods: <code>SetText</code>, <code>SetVisible</code>, <code>Destroy</code>.</p>
+
+        <h2>Watermark and the Settings toggle</h2>
+        <p>The watermark is just a draggable label. The Settings tab ships a <strong>Show watermark</strong> toggle, but it can only control an overlay the script actually created. If the script never adds one, the toggle does nothing and nothing appears.</p>
+        <pre><code>-- A: create and register in one call
+local Watermark = Library:SetWatermark("boyfinityUI")
+
+-- B: create it yourself, then hand it over
+local Watermark = Library:AddDraggableLabel("boyfinityUI")
+Library:RegisterWatermark(Watermark)
+
+Library:SetWatermarkVisibility(false)   -- same thing the toggle does
+Library.WatermarkVisible                -- current state</code></pre>
 
         <h2>Draggable buttons</h2>
         <pre><code>local Button = Library:AddDraggableButton("Click me", function(self)
     print("clicked", self)
 end)</code></pre>
 
-        <p>Arguments: text, callback, exclude DPI scaling, icon, icon position. Methods: <code>SetText</code>, <code>Destroy</code>.</p>
+        <p>Arguments: text, callback, icon. Methods: <code>SetText</code>, <code>SetVisible</code>, <code>Destroy</code>.</p>
 
         <h2>Draggable menus</h2>
         <pre><code>local Holder, Container = Library:AddDraggableMenu("Stats")

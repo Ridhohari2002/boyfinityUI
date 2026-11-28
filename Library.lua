@@ -4121,17 +4121,24 @@ function Library:SetWatermark(TextValue)
     return Library.Watermark
 end
 
+function Library:RegisterWatermark(LabelApi)
+    if not LabelApi or not LabelApi.SetVisible then
+        return nil
+    end
+
+    Library.Watermark = LabelApi
+    LabelApi:SetVisible(Library.WatermarkVisible ~= false)
+    return LabelApi
+end
+
 function Library:SetWatermarkVisibility(Visible)
     Library.WatermarkVisible = Visible ~= false
 
-    if Library.WatermarkVisible and not Library.Watermark then
-        Library:SetWatermark(Library.WatermarkText)
+    if not Library.Watermark then
+        return false
     end
 
-    if Library.Watermark then
-        Library.Watermark:SetVisible(Library.WatermarkVisible)
-    end
-
+    Library.Watermark:SetVisible(Library.WatermarkVisible)
     return Library.WatermarkVisible
 end
 

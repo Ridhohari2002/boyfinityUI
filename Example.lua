@@ -5,6 +5,7 @@
 local Repo = getgenv().BoyfinityRepo or "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 local Boyfinity = loadstring(game:HttpGet(Repo .. "init.lua"))()
 local Library = Boyfinity.Library
+local RunService = game:GetService("RunService")
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
@@ -14,7 +15,21 @@ local Window = Boyfinity:CreateWindow({
     ShowCustomCursor = true,
 })
 
-Library:SetWatermark("boyfinityUI")
+-- Overlay: watermark (draggable label, optional)
+local Watermark = Library:SetWatermark("boyfinityUI")
+
+local Frames, Elapsed, FPS = 0, 0, 60
+
+RunService.RenderStepped:Connect(function(DT)
+    Frames += 1
+    Elapsed += DT
+    if Elapsed >= 1 then
+        FPS = Frames
+        Frames = 0
+        Elapsed = 0
+    end
+    Watermark:SetText(("boyfinityUI | %d fps"):format(FPS))
+end)
 
 local CombatTab = Window:AddTab("Combat", "crosshair")
 local VisualsTab = Window:AddTab("Visuals", "eye")

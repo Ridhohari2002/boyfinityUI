@@ -189,13 +189,35 @@ Loading:Finish()   -- or Loading:Destroy()
 
 ### Overlays
 
+Floating, draggable pieces that live above the game. The watermark is one of these — the script creates it, the Settings toggle only flips its visibility.
+
 ```lua
 local Watermark = Library:AddDraggableLabel("My Script", "user", "Left")
+Library:RegisterWatermark(Watermark)   -- lets the Settings toggle control it
+
 Watermark:SetText("fps 60")
 Watermark:SetVisible(false)
 
 Library:AddDraggableButton("Copy link", function() end, "copy")
 local Frame, Container = Library:AddDraggableMenu("Menu")
+```
+
+FPS watermark, matching the docs:
+
+```lua
+local Watermark = Library:SetWatermark("My Script")   -- create + register in one call
+local Frames, Elapsed, FPS = 0, 0, 60
+
+RunService.RenderStepped:Connect(function(DT)
+    Frames += 1
+    Elapsed += DT
+    if Elapsed >= 1 then
+        FPS = Frames
+        Frames = 0
+        Elapsed = 0
+    end
+    Watermark:SetText(("My Script | %d fps"):format(FPS))
+end)
 ```
 
 ### Key system tab and warnings
@@ -424,7 +446,7 @@ Rules for this block:
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
 - **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
 - **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `boyfinityUI/autoload.txt`. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
-- **Watermark needs text.** `Library:SetWatermark("My Script")` before the toggle is used. The toggle creates the watermark on first enable if it does not exist yet, so it never no-ops.
+- **Watermark is an overlay, not a library feature.** The script creates it: `Library:SetWatermark("My Script")` or `Library:AddDraggableLabel(...)` plus `Library:RegisterWatermark(label)`. The Settings toggle only flips its visibility. If the script never creates one, the toggle does nothing and nothing appears.
 
 ---
 

@@ -122,6 +122,9 @@ export type Window = {
 	Content: GuiObject,
 	ProfileBar: ProfileBar,
 	Dialogs: { [string]: Dialog },
+	TitleLabel: TextLabel,
+	SubtitleLabel: TextLabel?,
+	MobileButton: GuiObject?,
 	AddTab: (self: Window, name: string, icon: string?, description: string?) -> Tab,
 	AddKeyTab: (self: Window, name: string, icon: string?) -> Tab,
 	AddDialog: (self: Window, index: string, info: { [string]: any }) -> Dialog,
@@ -129,6 +132,7 @@ export type Window = {
 	SetFooter: (self: Window, footer: string) -> (),
 	SetCornerRadius: (self: Window, radius: number) -> (),
 	SetSidebarWidth: (self: Window, width: number) -> (),
+	SetMobileButtonVisible: (self: Window, visible: boolean) -> (),
 }
 
 export type Loading = {
@@ -161,6 +165,7 @@ export type Library = {
 	Tabs: { Tab },
 	Dialogs: { [string]: Dialog },
 	Scheme: { [string]: any },
+	FontSize: number,
 	KeybindFrame: GuiObject,
 	KeybindMenu: { [string]: any },
 	CreateWindow: (self: Library, info: { [string]: any }) -> Window,
@@ -191,7 +196,9 @@ export type Library = {
 	SetWatermark: (self: Library, text: string?) -> Draggable,
 	RegisterWatermark: (self: Library, label: Draggable) -> Draggable?,
 	SetWatermarkVisibility: (self: Library, visible: boolean) -> boolean,
-	SetFont: (self: Library, font: EnumItem | Font) -> (),
+	SetFont: (self: Library, font: EnumItem | Font | string) -> Font,
+	SetFontSize: (self: Library, size: number) -> number,
+	ScaleText: (self: Library, size: number) -> number,
 	GiveSignal: (self: Library, connection: any) -> any,
 	OnUnload: (self: Library, callback: () -> ()) -> (),
 	Unload: (self: Library) -> (),

@@ -108,6 +108,21 @@
     white-space: nowrap;
   }
 
+  .identity {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+  }
+
+  .subtitle {
+    font-size: 9px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .search {
     margin-left: auto;
     width: 232px;
@@ -747,7 +762,10 @@
 
     <header class="topbar">
       <div class="logo">b</div>
-      <div class="brand">boyfinityUI</div>
+      <div class="identity">
+        <div class="brand">boyfinityUI</div>
+        <div class="subtitle">Preview map</div>
+      </div>
 
       <div class="search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -968,7 +986,8 @@
                   </button>
                 </div>
                 <div class="divider"></div>
-                <button class="button-row">Save config</button>
+                <button class="button-row">Save as autoload</button>
+                <button class="button-row">Overwrite autoload</button>
                 <button class="button-row">Unload</button>
               </div>
             </section>

@@ -527,7 +527,7 @@
 </div>
 
 <footer class="foot">
-  <span>boyfinityUI v1.0.0</span>
+  <span>boyfinityUI v2.0.0</span>
   <span>built on Obsidian (MIT) by deividcomsono</span>
   <span>docs by mahi</span>
 </footer>
@@ -551,8 +551,11 @@ local Boyfinity = loadstring(game:HttpGet(REPO .. "init.lua"))()
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
+    Subtitle = "My Map",
+    Icon = 120508213351603,
     Footer = "v2.0.0",
     Theme = "Boyfinity",
+    Font = "Enum.Font.Gotham",
 })
 
 local Tab = Window:AddTab("Main", "user")
@@ -566,14 +569,14 @@ Box:AddToggle("MyToggle", {
 
         <h2>What you get</h2>
         <ul>
-          <li><strong>Window</strong> with search, tabs, dragging, resizing, and mobile scaling.</li>
+          <li><strong>Window</strong> with search, tabs, dragging, resizing, mobile scaling, subtitle, asset icon, font, and font size.</li>
           <li><strong>Profile card</strong> with avatar, username, tier tag, and name sensor.</li>
           <li><strong>Elements</strong>: labels, buttons, toggles, checkboxes, inputs, sliders, dropdowns, keybinds, color pickers, dividers, images.</li>
           <li><strong>Config</strong>: built-in <code>SaveConfig</code>, <code>LoadConfig</code>, <code>DeleteConfig</code>, <code>ListConfigs</code>, plus <code>ExportConfig</code> / <code>ImportConfig</code> for clipboard transfer.</li>
           <li><strong>Themes</strong>: Boyfinity, Midnight, Sakura, Mint.</li>
         </ul>
 
-        <div class="callout"><span class="k">Required</span><span>Every build ships a Settings tab: Menu (keybind menu button, custom cursor, notification side, DPI, menu bind, watermark), Themes (preset + accent), and Config (save, load, delete, export, import). The full block is in <code>Example.lua</code> and in <code>AGENTS.md</code> section 3.</span></div>
+        <div class="callout"><span class="k">Required</span><span>Every build ships a Settings tab: Menu (keybind menu toggle, custom cursor, notification side, DPI, menu bind, watermark), Themes (preset + accent), and Config (save, autoload, overwrite, load, delete, export, import). The full block is in <code>Example.lua</code> and in <code>AGENTS.md</code> section 3.</span></div>
 
         <div class="callout"><span class="k">Note</span><span>The renderer is our own, drawn from scratch to match the preview. The API is modeled after Obsidian so existing element calls keep working.</span></div>
 
@@ -659,8 +662,12 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
           <thead><tr><th>Key</th><th>Type</th><th>Default</th></tr></thead>
           <tbody>
             <tr><td><code>Title</code></td><td>string</td><td><code>"boyfinityUI"</code></td></tr>
-            <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v1.0.0"</code></td></tr>
+            <tr><td><code>Subtitle</code></td><td>string</td><td><code>nil</code></td></tr>
+            <tr><td><code>Icon</code></td><td>string or number</td><td><code>nil</code></td></tr>
+            <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v2.0.0"</code></td></tr>
             <tr><td><code>Theme</code></td><td>string or false</td><td><code>"Boyfinity"</code></td></tr>
+            <tr><td><code>Font</code></td><td>EnumItem, Font, or string</td><td><code>Enum.Font.RobotoMono</code></td></tr>
+            <tr><td><code>FontSize</code></td><td>number</td><td><code>12</code></td></tr>
             <tr><td><code>User</code></td><td>table</td><td><code>nil</code></td></tr>
             <tr><td><code>NameSensor</code></td><td>boolean</td><td><code>false</code></td></tr>
             <tr><td><code>Size</code></td><td>UDim2</td><td><code>720 x 600</code></td></tr>
@@ -668,20 +675,35 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
             <tr><td><code>Resizable</code></td><td>boolean</td><td><code>true</code></td></tr>
             <tr><td><code>NotifySide</code></td><td><code>"Left"</code> or <code>"Right"</code></td><td><code>"Right"</code></td></tr>
             <tr><td><code>ShowCustomCursor</code></td><td>boolean</td><td><code>true</code></td></tr>
+            <tr><td><code>ShowMobileButtons</code></td><td>boolean</td><td><code>true</code> on touch</td></tr>
+            <tr><td><code>MobileButtonsSide</code></td><td><code>"Left"</code> or <code>"Right"</code></td><td><code>"Left"</code></td></tr>
           </tbody>
         </table>
 
         <h2>Example</h2>
         <pre><code>local Window = Boyfinity:CreateWindow({
-    Title = "boyfinityUI",
-    Footer = "build 1",
+    Title = "My Hub",
+    Subtitle = "Dropzone",
+    Icon = 120508213351603,
+    Footer = "Dropzone v2.1",
     Theme = "Midnight",
+    Font = "Enum.Font.Gotham",
+    FontSize = 12,
+    ShowMobileButtons = true,
+    MobileButtonsSide = "Left",
     NameSensor = true,
     User = {
         Name = "mahi",
         Premium = true,
     },
 })</code></pre>
+
+        <p><code>Title</code> is the hub name. <code>Subtitle</code> is the map or mode line under it. <code>Icon</code> takes a Roblox asset id or a Lucide name and replaces the logo letter. <code>Font</code> accepts <code>Enum.Font.Gotham</code>, <code>"Enum.Font.Gotham"</code>, <code>"Gotham"</code>, or a <code>Font</code> value. <code>FontSize</code> uses 12 as the base; every label scales with it.</p>
+
+        <h2>Mobile toggle</h2>
+        <p>On touch devices a floating 44px button appears at <code>MobileButtonsSide</code>. It uses the window <code>Icon</code> and toggles the window open and closed. Hide it at runtime:</p>
+        <pre><code>Window:SetMobileButtonVisible(false)
+Library:SetWindowVisible(true)</code></pre>
 
         <h2>Methods</h2>
         <table>
@@ -691,11 +713,13 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
             <tr><td><code>Window:AddKeyTab(name)</code></td><td>Creates a key-system tab.</td></tr>
             <tr><td><code>Window:SetCornerRadius(px)</code></td><td>Updates window rounding.</td></tr>
             <tr><td><code>Window:SetFooter(text)</code></td><td>Replaces the footer text.</td></tr>
+            <tr><td><code>Window:SetMobileButtonVisible(bool)</code></td><td>Hides or shows the touch toggle.</td></tr>
+            <tr><td><code>Window.MobileButton</code></td><td>The touch toggle, or <code>nil</code> on desktop.</td></tr>
             <tr><td><code>Window.ProfileBar</code></td><td>The mounted profile card.</td></tr>
           </tbody>
         </table>
 
-        <div class="callout"><span class="k">Note</span><span>All original Obsidian window options still pass through. <code>Theme</code>, <code>User</code>, and <code>NameSensor</code> are boyfinityUI additions.</span></div>
+        <div class="callout"><span class="k">Note</span><span>All original Obsidian window options still pass through. <code>Subtitle</code>, <code>Icon</code>, <code>Font</code>, <code>FontSize</code>, <code>ShowMobileButtons</code>, <code>Theme</code>, <code>User</code>, and <code>NameSensor</code> are boyfinityUI additions.</span></div>
       `,
     },
 
@@ -1450,6 +1474,7 @@ Label.Parent = Container</code></pre>
         <table>
           <thead><tr><th>Method</th><th>Does</th></tr></thead>
           <tbody>
+            <tr><td><code>SetVisible(bool)</code></td><td>Shows or hides the whole menu.</td></tr>
             <tr><td><code>SetCollapsed(bool)</code></td><td>Hides the list, keeps the title bar.</td></tr>
             <tr><td><code>ToggleCollapsed()</code></td><td>Flips it.</td></tr>
             <tr><td><code>SetVisibilityControl(bool)</code></td><td>Shows the settings icon for per-keybind visibility.</td></tr>
@@ -1460,20 +1485,15 @@ Label.Parent = Container</code></pre>
           </tbody>
         </table>
 
-        <h2>Example</h2>
-        <pre><code>MenuGroup:AddToggle("KeybindMenuOpen", {
-    Text = "Open keybind menu",
-    Default = Library.KeybindFrame.Visible,
-    Callback = function(value)
-        Library.KeybindFrame.Visible = value
-    end,
-})
-
-MenuGroup:AddToggle("KeybindMenuVisibility", {
-    Text = "Per-keybind visibility",
+        <h2>Required Settings toggle</h2>
+        <pre><code>MenuBox:AddToggle("MenuKeybindMenu", {
+    Text = "Keybind menu",
     Default = false,
-    Callback = function(value)
-        Library.KeybindMenu:SetVisibilityControl(value)
+    Callback = function(Value)
+        Library.KeybindMenu:SetVisible(Value)
+        if Value then
+            Library.KeybindMenu:SetCollapsed(false)
+        end
     end,
 })</code></pre>
 
@@ -1542,7 +1562,8 @@ Library:Toggle()</code></pre>
         <table>
           <thead><tr><th>Method</th><th>Does</th></tr></thead>
           <tbody>
-            <tr><td><code>SetFont(font)</code></td><td>Applies a Font or Enum.Font everywhere.</td></tr>
+            <tr><td><code>SetFont(font)</code></td><td>Applies an <code>Enum.Font</code>, <code>Font</code>, or string name everywhere.</td></tr>
+            <tr><td><code>SetFontSize(size)</code></td><td>Base size 12; rescales every registered label.</td></tr>
             <tr><td><code>SetNotifySide(side)</code></td><td><code>Left</code>, <code>Right</code>, or a corner name.</td></tr>
             <tr><td><code>SetDPIScale(multiplier)</code></td><td>Clamped to 0.5–2.0. <code>1</code> is normal, <code>1.25</code> is 125%.</td></tr>
             <tr><td><code>SetMenuKey(key)</code></td><td>Key that shows and hides the window. Default <code>RightShift</code>.</td></tr>
@@ -1576,6 +1597,7 @@ local shifted = Library:GetBetterColor(Color3.new(1, 0, 0), 0.1)</code></pre>
             <tr><td><code>ForceCheckbox</code></td><td>boolean</td></tr>
             <tr><td><code>NotifyOnError</code></td><td>boolean</td></tr>
             <tr><td><code>IsMobile</code></td><td>boolean</td></tr>
+            <tr><td><code>FontSize</code></td><td>number</td></tr>
             <tr><td><code>Scheme</code></td><td>table</td></tr>
           </tbody>
         </table>
@@ -1621,7 +1643,7 @@ Boyfinity:ClearAutoload()
 
 -- once, after every element exists
 Boyfinity:LoadAutoloadConfig()</code></pre>
-        <p>The Settings tab ships a <strong>Save as autoload</strong> button that saves the named config and records it. The name is stored in <code>boyfinityUI/autoload.txt</code>, or in <code>getgenv().boyfinityUI_Autoload</code> without file access.</p>
+        <p>The Settings tab ships <strong>Save as autoload</strong> and <strong>Overwrite autoload</strong> buttons. The first saves the named config and records it; the second saves the current values back to the stored autoload name, so the user does not create a second config. Empty and <code>"none"</code> names are rejected with <code>Choose a config name first.</code> The name is stored in <code>boyfinityUI/autoload.txt</code>, or in <code>getgenv().boyfinityUI_Autoload</code> without file access. <code>SetAutoload</code> and <code>GetAutoload</code> also reject the <code>none</code> sentinel.</p>
 
         <h2>Export and import</h2>
         <pre><code>local blob = Boyfinity:ExportConfig()   -- JSON string

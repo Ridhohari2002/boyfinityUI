@@ -34,6 +34,7 @@ local Library = {
     MenuKey = "RightShift",
     WindowVisible = true,
     DPIScale = 1,
+    FontSize = 12,
     KeyPickerListening = false,
 }
 
@@ -56,6 +57,10 @@ Library.Scheme = {
 }
 
 local S = Library.Scheme
+
+function Library:ScaleText(Size)
+    return math.max(1, math.floor((tonumber(Size) or 11) * (Library.FontSize / 12) + 0.5))
+end
 
 --// helpers \\--
 
@@ -136,14 +141,17 @@ local function Text(Parent, Props)
     Props = Props or {}
     Props.BackgroundTransparency = 1
     Props.BorderSizePixel = 0
-    Props.FontFace = Props.FontFace or FONT
+    Props.FontFace = Props.FontFace or S.Font
     Props.TextColor3 = Props.TextColor3 or S.FontColor
-    Props.TextSize = Props.TextSize or 11
+    local BaseSize = Props.TextSize or 11
+    Props.TextSize = Library:ScaleText(BaseSize)
     Props.TextXAlignment = Props.TextXAlignment or Enum.TextXAlignment.Left
     Props.TextYAlignment = Props.TextYAlignment or Enum.TextYAlignment.Center
     Props.RichText = false
     Props.Parent = Parent
-    return New("TextLabel", Props)
+    local Label = New("TextLabel", Props)
+    Label:SetAttribute("BoyfinityBaseTextSize", BaseSize)
+    return Label
 end
 
 local function Bind(Instance, Props)
@@ -449,10 +457,9 @@ function Library:Notify(...)
             Size = UDim2.new(1, 0, 0, 0),
             Text = tostring(Data.Title),
             TextSize = 12,
-            FontFace = Font.fromEnum(Enum.Font.RobotoMono),
             TextWrapped = true,
         })
-        Title.FontFace = FONT
+        Title.FontFace = S.Font
         if Data.TitleColor then
             Title.TextColor3 = Data.TitleColor
         end
@@ -1330,17 +1337,18 @@ function ElementFactory.Input(Box, Idx, Info)
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = S.BackgroundColor,
         ClearTextOnFocus = false,
-        FontFace = FONT,
+        FontFace = S.Font,
         PlaceholderColor3 = S.MutedColor,
         PlaceholderText = tostring(Info.Placeholder or ""),
         Position = UDim2.new(1, 0, 0.5, 0),
         Size = UDim2.fromOffset(108, 22),
         Text = tostring(Info.Default or ""),
         TextColor3 = S.FontColor,
-        TextSize = 10,
+        TextSize = Library:ScaleText(10),
         TextTruncate = Enum.TextTruncate.AtEnd,
         Parent = Holder,
     })
+    TextBox:SetAttribute("BoyfinityBaseTextSize", 10)
     Corner(TextBox, 3)
     Stroke(TextBox, S.OutlineColor)
     Bind(TextBox, { BackgroundColor3 = "BackgroundColor", TextColor3 = "FontColor" })
@@ -1727,7 +1735,8 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
     LabelApi.TextLabel.Size = UDim2.new(1, -64, 1, 0)
     LabelApi.TextLabel.TextColor3 = S.FontColor
     Library.Registry[LabelApi.TextLabel] = nil
-    LabelApi.TextLabel.TextSize = 11
+    LabelApi.TextLabel.TextSize = Library:ScaleText(11)
+    LabelApi.TextLabel:SetAttribute("BoyfinityBaseTextSize", 11)
 
     local KeyButton = New("TextButton", {
         AutoButtonColor = false,
@@ -1900,7 +1909,8 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
     LabelApi.TextLabel.Size = UDim2.new(1, -34, 1, 0)
     LabelApi.TextLabel.TextColor3 = S.FontColor
     Library.Registry[LabelApi.TextLabel] = nil
-    LabelApi.TextLabel.TextSize = 11
+    LabelApi.TextLabel.TextSize = Library:ScaleText(11)
+    LabelApi.TextLabel:SetAttribute("BoyfinityBaseTextSize", 11)
 
     local Swatch = New("TextButton", {
         AutoButtonColor = false,
@@ -2066,15 +2076,16 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
 
         local HexBox = New("TextBox", {
             BackgroundColor3 = S.BackgroundColor,
-            FontFace = FONT,
+            FontFace = S.Font,
             Position = UDim2.fromOffset(38, 152),
             Size = UDim2.new(1, -38, 0, 22),
             Text = "#" .. ToHex(Api.Value),
             TextColor3 = S.FontColor,
-            TextSize = 10,
+            TextSize = Library:ScaleText(10),
             ZIndex = 2,
             Parent = Panel,
         })
+        HexBox:SetAttribute("BoyfinityBaseTextSize", 10)
         Corner(HexBox, 3)
         Stroke(HexBox, S.OutlineColor)
 
@@ -2383,7 +2394,7 @@ local function MakeGroupbox(Parent, Info)
         TextSize = 11,
         LayoutOrder = 1,
     })
-    Title.FontFace = FONT
+    Title.FontFace = S.Font
 
     local Description = Text(TitleHolder, {
         AutomaticSize = Enum.AutomaticSize.X,
@@ -2582,7 +2593,11 @@ function Library:CreateWindow(Info)
     local Height = Info.Size and Info.Size.Y.Offset or 600
     local Radius = Info.CornerRadius or 6
     local SidebarWidth = Info.SidebarWidth or 216
+    local Subtitle = Info.Subtitle ~= nil and tostring(Info.Subtitle) or ""
+    local HasSubtitle = Subtitle ~= ""
 
+    Library:SetFont(Info.Font)
+    Library:SetFontSize(Info.FontSize)
     Library.CornerRadius = Radius
     Library:SetNotifySide(Info.NotifySide or "Right")
     Library:SetCustomCursor(Info.ShowCustomCursor ~= false)
@@ -2645,16 +2660,41 @@ function Library:CreateWindow(Info)
         TextXAlignment = Enum.TextXAlignment.Center,
         TextColor3 = Color3.new(1, 1, 1),
     })
-    LogoText.FontFace = Font.fromEnum(Enum.Font.RobotoMono)
-    LogoText.FontFace = FONT
+
+    if Info.Icon ~= nil then
+        local LogoIcon = Library:CreateIcon(Info.Icon, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            ImageColor3 = Color3.new(1, 1, 1),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(20, 20),
+            ZIndex = 2,
+            Parent = Logo,
+        })
+        if LogoIcon then
+            LogoText.Visible = false
+        end
+    end
 
     local TitleLabel = Text(TopBar, {
-        Position = UDim2.fromOffset(52, 0),
-        Size = UDim2.new(1, -300, 1, 0),
+        Position = UDim2.fromOffset(52, HasSubtitle and 7 or 0),
+        Size = HasSubtitle and UDim2.new(1, -300, 0, 17) or UDim2.new(1, -300, 1, 0),
         Text = Title,
         TextSize = 15,
         TextTruncate = Enum.TextTruncate.AtEnd,
     })
+
+    local SubtitleLabel
+    if HasSubtitle then
+        SubtitleLabel = Text(TopBar, {
+            Position = UDim2.fromOffset(52, 25),
+            Size = UDim2.new(1, -300, 0, 13),
+            Text = Subtitle,
+            TextSize = 9,
+            TextColor3 = S.MutedColor,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+        })
+        Bind(SubtitleLabel, { TextColor3 = "MutedColor" })
+    end
 
     local SearchFrame = New("Frame", {
         AnchorPoint = Vector2.new(1, 0.5),
@@ -2685,16 +2725,17 @@ function Library:CreateWindow(Info)
     local SearchBox = New("TextBox", {
         BackgroundTransparency = 1,
         ClearTextOnFocus = false,
-        FontFace = FONT,
+        FontFace = S.Font,
         PlaceholderColor3 = S.MutedColor,
         PlaceholderText = "Search",
         Position = UDim2.fromOffset(32, 0),
         Size = UDim2.new(1, -40, 1, 0),
         Text = "",
         TextColor3 = S.FontColor,
-        TextSize = 11,
+        TextSize = Library:ScaleText(11),
         Parent = SearchFrame,
     })
+    SearchBox:SetAttribute("BoyfinityBaseTextSize", 11)
     Bind(SearchBox, { TextColor3 = "FontColor" })
 
     local MoveHolder = New("Frame", {
@@ -2895,8 +2936,60 @@ function Library:CreateWindow(Info)
         Options = Library.Options,
         Toggles = Library.Toggles,
         SearchBox = SearchBox,
+        TitleLabel = TitleLabel,
+        SubtitleLabel = SubtitleLabel,
     }
     Library.Window = Window
+
+    local MobileButton
+    if Library.IsMobile and Info.ShowMobileButtons ~= false then
+        local IsRight = string.lower(tostring(Info.MobileButtonsSide or "Left")) == "right"
+
+        MobileButton = New("TextButton", {
+            AnchorPoint = Vector2.new(IsRight and 1 or 0, 0.5),
+            AutoButtonColor = false,
+            BackgroundColor3 = S.AccentColor,
+            Position = UDim2.new(IsRight and 1 or 0, IsRight and -12 or 12, 0.5, 0),
+            Size = UDim2.fromOffset(44, 44),
+            Text = "",
+            ZIndex = 250,
+            Parent = ScreenGui,
+        })
+        Corner(MobileButton, 12)
+        Stroke(MobileButton, S.OutlineColor)
+        Bind(MobileButton, { BackgroundColor3 = "AccentColor" })
+
+        local MobileIcon = Library:CreateIcon(Info.Icon, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            ImageColor3 = Color3.new(1, 1, 1),
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(24, 24),
+            ZIndex = 251,
+            Parent = MobileButton,
+        })
+        if not MobileIcon then
+            Text(MobileButton, {
+                Size = UDim2.fromScale(1, 1),
+                Text = tostring(Title):sub(1, 1):upper(),
+                TextSize = 16,
+                TextXAlignment = Enum.TextXAlignment.Center,
+                TextColor3 = Color3.new(1, 1, 1),
+                ZIndex = 251,
+            })
+        end
+
+        MobileButton.Activated:Connect(function()
+            Library:ToggleWindow()
+        end)
+
+        Window.MobileButton = MobileButton
+    end
+
+    function Window:SetMobileButtonVisible(Visible)
+        if MobileButton then
+            MobileButton.Visible = Visible ~= false
+        end
+    end
 
     function Window:ChangeTitle(NewTitle)
         TitleLabel.Text = tostring(NewTitle or "")
@@ -3827,11 +3920,19 @@ function Library:DeleteConfig(Name)
     return false
 end
 
-function Library:SetAutoload(Name)
-    Name = tostring(Name or "")
+local function NormalizeConfigName(Name)
+    Name = tostring(Name or ""):match("^%s*(.-)%s*$")
+    if Name == "" or string.lower(Name) == "none" then
+        return nil
+    end
+    return Name
+end
 
-    if Name == "" then
-        return Library:ClearAutoload()
+function Library:SetAutoload(Name)
+    Name = NormalizeConfigName(Name)
+
+    if not Name then
+        return false
     end
 
     getgenv().boyfinityUI_Autoload = Name
@@ -3848,14 +3949,14 @@ function Library:GetAutoload()
     if readfile and isfile and isfile(AutoloadPath) then
         local Ok, Content = pcall(readfile, AutoloadPath)
         if Ok and Content then
-            local Name = tostring(Content):match("^%s*(.-)%s*$")
-            if Name ~= "" then
+            local Name = NormalizeConfigName(Content)
+            if Name then
                 return Name
             end
         end
     end
 
-    return getgenv().boyfinityUI_Autoload
+    return NormalizeConfigName(getgenv().boyfinityUI_Autoload)
 end
 
 function Library:ClearAutoload()
@@ -4050,10 +4151,45 @@ end))
 --// misc surface \\--
 
 function Library:SetFont(FontValue)
-    if typeof(FontValue) == "EnumItem" then
-        FontValue = Font.fromEnum(FontValue)
+    local Face
+    if typeof(FontValue) == "Font" then
+        Face = FontValue
+    elseif typeof(FontValue) == "EnumItem" then
+        Face = Font.fromEnum(FontValue)
+    elseif typeof(FontValue) == "string" then
+        local Name = FontValue:match("Enum%.Font%.([%w_]+)") or FontValue
+        local Ok, EnumValue = pcall(function()
+            return Enum.Font[Name]
+        end)
+        if Ok and EnumValue then
+            Face = Font.fromEnum(EnumValue)
+        end
     end
-    Library.Scheme.Font = FontValue
+
+    if not Face then
+        return Library.Scheme.Font
+    end
+
+    Library.Scheme.Font = Face
+    for _, Object in ScreenGui:GetDescendants() do
+        if Object:IsA("TextLabel") or Object:IsA("TextBox") then
+            Object.FontFace = Face
+        end
+    end
+    return Face
+end
+
+function Library:SetFontSize(Size)
+    Library.FontSize = math.clamp(tonumber(Size) or 12, 8, 24)
+    for _, Object in ScreenGui:GetDescendants() do
+        if Object:IsA("TextLabel") or Object:IsA("TextBox") then
+            local BaseSize = Object:GetAttribute("BoyfinityBaseTextSize")
+            if BaseSize then
+                Object.TextSize = Library:ScaleText(BaseSize)
+            end
+        end
+    end
+    return Library.FontSize
 end
 
 function Library:SetDPIScale(Scale)

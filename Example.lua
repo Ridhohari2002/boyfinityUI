@@ -9,10 +9,16 @@ local RunService = game:GetService("RunService")
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
+    Subtitle = "Example map",
+    Icon = 120508213351603,
     Footer = "boyfinityUI v" .. Boyfinity.Version,
     Theme = "Boyfinity",
+    Font = "Enum.Font.Gotham",
+    FontSize = 12,
     NotifySide = "Right",
     ShowCustomCursor = true,
+    ShowMobileButtons = true,
+    MobileButtonsSide = "Left",
 })
 
 -- Overlay: watermark (draggable label, optional)
@@ -116,11 +122,14 @@ end)
 -- Settings (required in every build)
 local MenuBox = SettingsTab:AddLeftGroupbox("Menu", "menu")
 
-MenuBox:AddButton({
-    Text = "Open keybind menu",
-    Func = function()
-        Library.KeybindMenu:SetVisible(true)
-        Library.KeybindMenu:SetCollapsed(false)
+MenuBox:AddToggle("MenuKeybindMenu", {
+    Text = "Keybind menu",
+    Default = false,
+    Callback = function(Value)
+        Library.KeybindMenu:SetVisible(Value)
+        if Value then
+            Library.KeybindMenu:SetCollapsed(false)
+        end
     end,
 })
 
@@ -190,6 +199,18 @@ ThemesBox:AddLabel("Accent"):AddColorPicker("ThemeAccent", {
 
 local ConfigBox = SettingsTab:AddRightGroupbox("Config", "save")
 
+local function ConfigName()
+    local Name = tostring(Boyfinity.Options.ConfigName.Value or ""):match("^%s*(.-)%s*$")
+    if Name == "" or string.lower(Name) == "none" then
+        return nil
+    end
+    return Name
+end
+
+local function ConfigNotify(Text)
+    Boyfinity:Notify({ Title = "Config", Description = Text, Time = 3 })
+end
+
 ConfigBox:AddInput("ConfigName", {
     Text = "Config name",
     Default = "default",
@@ -207,30 +228,48 @@ ConfigBox:AddDropdown("ConfigList", {
 ConfigBox:AddButton({
     Text = "Save config",
     Func = function()
-        local Ok = Boyfinity:SaveConfig(Boyfinity.Options.ConfigName.Value)
+        local Name = ConfigName()
+        if not Name then
+            ConfigNotify("Choose a config name first.")
+            return
+        end
+        local Ok = Boyfinity:SaveConfig(Name)
         Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        Boyfinity:Notify({
-            Title = "Config",
-            Description = Ok and "Saved." or "Save failed.",
-            Time = 3,
-        })
+        ConfigNotify(Ok and "Saved." or "Save failed.")
     end,
 })
 
 ConfigBox:AddButton({
     Text = "Save as autoload",
     Func = function()
-        local Name = Boyfinity.Options.ConfigName.Value
+        local Name = ConfigName()
+        if not Name then
+            ConfigNotify("Choose a config name first.")
+            return
+        end
         local Ok = Boyfinity:SaveConfig(Name)
         if Ok then
             Boyfinity:SetAutoload(Name)
         end
         Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        Boyfinity:Notify({
-            Title = "Config",
-            Description = Ok and ("Autoload set: " .. tostring(Name)) or "Save failed.",
-            Time = 3,
-        })
+        ConfigNotify(Ok and ("Autoload set: " .. Name) or "Save failed.")
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Overwrite autoload",
+    Func = function()
+        local Name = Boyfinity:GetAutoload()
+        if not Name then
+            ConfigNotify("No autoload config. Save one first.")
+            return
+        end
+        local Ok = Boyfinity:SaveConfig(Name)
+        if Ok then
+            Boyfinity:SetAutoload(Name)
+        end
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        ConfigNotify(Ok and ("Autoload overwritten: " .. Name) or "Save failed.")
     end,
 })
 

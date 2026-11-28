@@ -5,9 +5,11 @@ A dark Roblox UI library. Own renderer, API modeled after [Obsidian](https://git
 What it adds on top of that API:
 
 - A profile card at the bottom of the sidebar: Roblox avatar, username, premium or free tag, and a name sensor button.
+- Window identity: `Title`, `Subtitle`, Roblox asset `Icon`, `Font`, and `FontSize`.
+- A mobile toggle button that opens and closes the window on touch devices.
 - Four brand themes: Boyfinity, Midnight, Sakura, Mint.
 - A wrapper API: `Boyfinity:CreateWindow`, `Boyfinity:SetTheme`, `Boyfinity:Notify`, `Boyfinity:Unload`.
-- Built-in config save and load.
+- Built-in config save and load, with autoload overwrite.
 
 ![Preview](preview/preview.png)
 
@@ -18,8 +20,14 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
+    Subtitle = "My Map",
+    Icon = 120508213351603,
     Footer = "v2.0.0",
     Theme = "Boyfinity",
+    Font = "Enum.Font.Gotham",
+    FontSize = 12,
+    ShowMobileButtons = true,
+    MobileButtonsSide = "Left",
 })
 
 local Tab = Window:AddTab("Main", "user")
@@ -84,6 +92,8 @@ Boyfinity:LoadConfig("main")
 ```
 
 Every option and toggle is serialized. With `writefile` the config lands in `boyfinityUI/<name>.json`; without it, in `getgenv().boyfinityUI_Configs`.
+
+The Settings block rejects empty and `"none"` names, saves an autoload, and can overwrite the stored autoload after the user changes a feature.
 
 ## Docs and preview
 

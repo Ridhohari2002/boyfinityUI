@@ -136,10 +136,13 @@ end
 
 local function NewText(Properties, Parent)
     local Label = New("TextLabel", Properties, Parent)
+    local BaseSize = Properties.TextSize or 11
     Label.BackgroundTransparency = 1
     Label.BorderSizePixel = 0
     Label.FontFace = Library.Scheme.Font
     Label.TextColor3 = Library.Scheme.FontColor
+    Label.TextSize = Library:ScaleText(BaseSize)
+    Label:SetAttribute("BoyfinityBaseTextSize", BaseSize)
     return Label
 end
 

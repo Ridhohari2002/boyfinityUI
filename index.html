@@ -461,7 +461,7 @@
     <div>
       <div class="kicker">Install</div>
       <h2>Three lines to a window</h2>
-      <p class="sub">The loader pulls the core and addons from the repo. No build step, no dependencies.</p>
+      <p class="sub">The loader pulls the core and assets from the repo. No build step, no dependencies.</p>
 
       <ul class="checks">
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m5 13 4 4L19 7"/></svg> Tabs, groupboxes, tabboxes</li>
@@ -478,6 +478,9 @@
 
 <span class="tok-k">local</span> Window = Boyfinity:<span class="tok-f">CreateWindow</span>({
     Title = <span class="tok-s">"boyfinityUI"</span>,
+    Subtitle = <span class="tok-s">"My Map"</span>,
+    Icon = 120508213351603,
+    Font = <span class="tok-s">"Enum.Font.Gotham"</span>,
     Theme = <span class="tok-s">"Boyfinity"</span>,
 })
 
@@ -494,7 +497,7 @@ Box:<span class="tok-f">AddToggle</span>(<span class="tok-s">"Enabled"</span>, {
     <div class="section-head">
       <div class="kicker">Documentation</div>
       <h2>Everything documented</h2>
-      <p class="sub">Window options, every element, the profile card API, themes, and both addons. Same structure as the library.</p>
+      <p class="sub">Window options, every element, the profile card API, themes, mobile toggle, and built-in config. Same structure as the library.</p>
     </div>
 
     <div class="grid">
@@ -527,7 +530,7 @@ Box:<span class="tok-f">AddToggle</span>(<span class="tok-s">"Enabled"</span>, {
 
 <footer>
   <div class="wrap">
-    <span>boyfinityUI v1.0.0</span>
+    <span>boyfinityUI v2.0.0</span>
     <span>built on Obsidian (MIT) by deividcomsono</span>
     <div class="right">
       <a href="./docs/">Docs</a>

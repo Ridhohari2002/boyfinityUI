@@ -12,7 +12,7 @@ Read this before touching any script. The short version: **boyfinityUI is a UI l
 - Loader: `init.lua`, which fetches `Library.lua` from the same repo.
 - API shape: `Window → Tab → Groupbox → Element`.
 - State lives in two global tables: `Boyfinity.Options` and `Boyfinity.Toggles`.
-- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes, built-in config save/load.
+- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes, built-in config save/load, window subtitle/icon/font, and a mobile open/close button.
 
 Repo layout:
 
@@ -67,14 +67,20 @@ These are not style preferences. Breaking them changes behavior.
 ```lua
 local Window = Boyfinity:CreateWindow({
     Title = "My Script",
+    Subtitle = "My Map",
+    Icon = 120508213351603,   -- Roblox asset id, or a Lucide name
     Footer = "v2.0.0",
     Theme = "Boyfinity",       -- or false to skip
+    Font = "Enum.Font.Gotham", -- Enum.Font.*, Font, or a string name
+    FontSize = 12,             -- base 12; scales every label
     Size = UDim2.fromOffset(720, 600),
     Center = true,
     Resizable = true,
     NotifySide = "Right",      -- Left, Right, TopLeft, TopRight, BottomLeft, BottomRight
     SidebarWidth = 216,
     CornerRadius = 6,
+    ShowMobileButtons = true,  -- touch devices only; default true
+    MobileButtonsSide = "Left",-- Left or Right
 })
 ```
 
@@ -273,11 +279,14 @@ local SettingsTab = Window:AddTab("Settings", "settings")
 -- Left: Menu
 local MenuBox = SettingsTab:AddLeftGroupbox("Menu", "menu")
 
-MenuBox:AddButton({
-    Text = "Open keybind menu",
-    Func = function()
-        Library.KeybindMenu:SetVisible(true)
-        Library.KeybindMenu:SetCollapsed(false)
+MenuBox:AddToggle("MenuKeybindMenu", {
+    Text = "Keybind menu",
+    Default = false,
+    Callback = function(Value)
+        Library.KeybindMenu:SetVisible(Value)
+        if Value then
+            Library.KeybindMenu:SetCollapsed(false)
+        end
     end,
 })
 
@@ -349,6 +358,18 @@ ThemesBox:AddLabel("Accent"):AddColorPicker("ThemeAccent", {
 -- Right: Config
 local ConfigBox = SettingsTab:AddRightGroupbox("Config", "save")
 
+local function ConfigName()
+    local Name = tostring(Boyfinity.Options.ConfigName.Value or ""):match("^%s*(.-)%s*$")
+    if Name == "" or string.lower(Name) == "none" then
+        return nil
+    end
+    return Name
+end
+
+local function ConfigNotify(Text)
+    Boyfinity:Notify({ Title = "Config", Description = Text, Time = 3 })
+end
+
 ConfigBox:AddInput("ConfigName", {
     Text = "Config name",
     Default = "default",
@@ -366,22 +387,48 @@ ConfigBox:AddDropdown("ConfigList", {
 ConfigBox:AddButton({
     Text = "Save config",
     Func = function()
-        local Ok = Boyfinity:SaveConfig(Boyfinity.Options.ConfigName.Value)
+        local Name = ConfigName()
+        if not Name then
+            ConfigNotify("Choose a config name first.")
+            return
+        end
+        local Ok = Boyfinity:SaveConfig(Name)
         Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        Boyfinity:Notify({ Title = "Config", Description = Ok and "Saved." or "Save failed.", Time = 3 })
+        ConfigNotify(Ok and "Saved." or "Save failed.")
     end,
 })
 
 ConfigBox:AddButton({
     Text = "Save as autoload",
     Func = function()
-        local Name = Boyfinity.Options.ConfigName.Value
+        local Name = ConfigName()
+        if not Name then
+            ConfigNotify("Choose a config name first.")
+            return
+        end
         local Ok = Boyfinity:SaveConfig(Name)
         if Ok then
             Boyfinity:SetAutoload(Name)
         end
         Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        Boyfinity:Notify({ Title = "Config", Description = Ok and ("Autoload set: " .. tostring(Name)) or "Save failed.", Time = 3 })
+        ConfigNotify(Ok and ("Autoload set: " .. Name) or "Save failed.")
+    end,
+})
+
+ConfigBox:AddButton({
+    Text = "Overwrite autoload",
+    Func = function()
+        local Name = Boyfinity:GetAutoload()
+        if not Name then
+            ConfigNotify("No autoload config. Save one first.")
+            return
+        end
+        local Ok = Boyfinity:SaveConfig(Name)
+        if Ok then
+            Boyfinity:SetAutoload(Name)
+        end
+        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        ConfigNotify(Ok and ("Autoload overwritten: " .. Name) or "Save failed.")
     end,
 })
 
@@ -439,13 +486,14 @@ ConfigBox:AddButton({
 
 Rules for this block:
 
-- **Keep the flag names.** `MenuCursor`, `MenuNotifySide`, `MenuDPI`, `MenuKey`, `MenuWatermark`, `ThemePreset`, `ThemeAccent`, `ConfigName`, `ConfigList`, `ImportData`. Configs must stay portable between builds.
+- **Keep the flag names.** `MenuKeybindMenu`, `MenuCursor`, `MenuNotifySide`, `MenuDPI`, `MenuKey`, `MenuWatermark`, `ThemePreset`, `ThemeAccent`, `ConfigName`, `ConfigList`, `ImportData`. Configs must stay portable between builds.
 - **Left box is `Menu`, right boxes are `Themes` then `Config`.** Do not move rows into other tabs.
 - **DPI is a multiplier.** Slider is percent; pass `Value / 100`. Range 0.5–2.0.
 - **`MenuKey` is bound in the core.** The keypicker only stores the key and forwards it with `Boyfinity:SetMenuKey`. No callback that hides the window.
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
 - **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
-- **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `boyfinityUI/autoload.txt`. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
+- **Config names are validated.** Empty and `"none"` are rejected with `Choose a config name first.` `SetAutoload` and `GetAutoload` also reject the `none` sentinel.
+- **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `boyfinityUI/autoload.txt`. `Overwrite autoload` saves the current values back to the stored name, so the user does not create a second config. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
 - **Watermark is an overlay, not a library feature.** The script creates it: `Library:SetWatermark("My Script")` or `Library:AddDraggableLabel(...)` plus `Library:RegisterWatermark(label)`. The Settings toggle only flips its visibility. If the script never creates one, the toggle does nothing and nothing appears.
 
 ---
@@ -725,6 +773,14 @@ end
 
 **Icons.** Lucide names (`"user"`, `"eye"`, `"settings"`) or asset ids both work.
 
+**Window identity.** `Title` is the hub name, `Subtitle` is the map or mode line under it, and `Icon` is a Roblox asset id (or Lucide name) rendered in the topbar logo. `Font` accepts `Enum.Font.Gotham`, `"Enum.Font.Gotham"`, `"Gotham"`, or a `Font` value. `FontSize` is a base of 12; 14 scales every label up, 10 scales down. Defaults preserve the original look.
+
+**Mobile toggle.** `ShowMobileButtons` defaults to true on touch devices and does nothing on desktop. `MobileButtonsSide` is `"Left"` or `"Right"`. The button uses the window `Icon` and toggles the window with `Library:ToggleWindow()`. Hide it with `Window:SetMobileButtonVisible(false)`.
+
+**Config name sentinel.** `""` and `"none"` are not valid names. The Settings block warns `Choose a config name first.` `SetAutoload` and `GetAutoload` also reject them.
+
+**Keybind menu is a toggle.** The Settings row uses flag `MenuKeybindMenu` and calls `Library.KeybindMenu:SetVisible(value)`. Do not use a one-shot button.
+
 **Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Call `Boyfinity:SaveConfig(name)` / `Boyfinity:LoadConfig(name)`, or leave the old config code disabled and note it. `Library:GetConfig()` / `Library:ApplyConfig(data)` exist when the script needs the raw table.
 
 **Themes live on the wrapper, not the core.** `Boyfinity:SetTheme("Midnight")` or `Boyfinity:SetTheme({ AccentColor = Color3.fromRGB(255, 0, 0) })`. `Library:SetTheme` does not exist. Presets: `Boyfinity`, `Midnight`, `Sakura`, `Mint`. Sidebar, content, and muted colors are derived from the five base values.
@@ -752,14 +808,16 @@ end
 - [ ] Notifications still appear with the same text.
 - [ ] The logic block diff is empty, or contains only UI value reads.
 - [ ] Script runs: window opens, tabs render, every element responds.
+- [ ] `Subtitle` renders under the title, `Icon` replaces the logo letter, `Font`/`FontSize` change every label.
 - [ ] Settings tab exists with the Menu, Themes, and Config groupboxes.
-- [ ] Open keybind menu, custom cursor, notification side, DPI, menu bind, watermark all work.
-- [ ] Save, load, delete, export, and import config all work.
+- [ ] Keybind menu toggle, custom cursor, notification side, DPI, menu bind, watermark all work.
+- [ ] Save, load, delete, overwrite autoload, export, and import config all work.
+- [ ] Empty and `"none"` config names are rejected with a warning.
 - [ ] No `addons/` fetch, no `ThemeManager` / `SaveManager` calls remain.
 - [ ] Config goes through `Boyfinity:SaveConfig` / `LoadConfig`, not a stub.
 - [ ] Themes applied with `Boyfinity:SetTheme`, never `Library:SetTheme`.
 - [ ] Unload works and leaves no UI behind.
-- [ ] Mobile: touch targets work; the window is not clipped.
+- [ ] Mobile: touch targets work, the window is not clipped, and the floating toggle opens and closes it.
 
 ---
 
@@ -791,6 +849,8 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 - Do not move logic into UI callbacks or vice versa.
 - Do not add theme/profile-card code unless the user asked for it.
 - Do not skip the required Settings tab, and do not rename its flags.
+- Do not use a one-shot button for the keybind menu; the Settings row is the `MenuKeybindMenu` toggle.
+- Do not autoload `"none"`; use `Boyfinity:ClearAutoload()` to remove an autoload.
 - Do not fetch `addons/*` or call `Library:SetTheme`. Neither exists in this version.
 - Do not remove old code "because it looks unused" without checking keybinds and configs.
 - Do not reformat the whole file. Keep the diff narrow.

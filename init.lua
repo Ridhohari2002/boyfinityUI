@@ -89,7 +89,9 @@ function Boyfinity:SetTheme(Theme)
 
     local Active = Library.Window and Library.Window.ActiveTab
     if Active then
-        Active.Button.BackgroundColor3 = Scheme.AccentColor
+        if Active.Highlight then
+            Active.Highlight.BackgroundColor3 = Scheme.AccentColor
+        end
         if Active.Indicator then
             Active.Indicator.BackgroundColor3 = Scheme.AccentColor
         end

@@ -360,21 +360,6 @@ end
 
 --// notify \\--
 
-local function NotifyAnchor()
-    if NotifySide == "Left" then
-        return UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5), Enum.TextXAlignment.Left
-    elseif NotifySide == "TopLeft" then
-        return UDim2.new(0, 12, 0, 12), Vector2.new(0, 0), Enum.TextXAlignment.Left
-    elseif NotifySide == "TopRight" then
-        return UDim2.new(1, -12, 0, 12), Vector2.new(1, 0), Enum.TextXAlignment.Left
-    elseif NotifySide == "BottomLeft" then
-        return UDim2.new(0, 12, 1, -12), Vector2.new(0, 1), Enum.TextXAlignment.Left
-    elseif NotifySide == "BottomRight" then
-        return UDim2.new(1, -12, 1, -12), Vector2.new(1, 1), Enum.TextXAlignment.Left
-    end
-    return UDim2.new(1, -12, 0.5, 0), Vector2.new(1, 0.5), Enum.TextXAlignment.Left
-end
-
 local NotifyStack = New("Frame", {
     BackgroundTransparency = 1,
     Size = UDim2.fromScale(1, 1),
@@ -2921,6 +2906,16 @@ function Library:CreateWindow(Info)
             Parent = Tabs,
         })
 
+        local Highlight = New("Frame", {
+            BackgroundColor3 = S.AccentColor,
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(8, 0),
+            Size = UDim2.new(1, -16, 1, 0),
+            Parent = Button,
+        })
+        Corner(Highlight, 4)
+        Bind(Highlight, { BackgroundColor3 = "AccentColor" })
+
         local Indicator = New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
             BackgroundColor3 = S.AccentColor,
@@ -3032,6 +3027,7 @@ function Library:CreateWindow(Info)
             Label = Label,
             Icon = TabIcon,
             Indicator = Indicator,
+            Highlight = Highlight,
             Container = Container,
             Left = Left,
             Right = Right,
@@ -3090,15 +3086,19 @@ function Library:CreateWindow(Info)
             WarningTitle.Visible = Info.Title ~= nil
             WarningText.Text = tostring(Info.Text or "")
 
-            local Offset = 0
-            if Visible then
-                Offset = Warning.AbsoluteSize.Y + 6
+            local function ApplyOffset()
+                local Offset = 0
+                if Visible then
+                    Offset = Warning.AbsoluteSize.Y + 6
+                end
+                Left.Position = UDim2.fromOffset(0, Offset)
+                Left.Size = UDim2.new(0.5, -3, 1, -Offset)
+                Right.Position = UDim2.new(1, 0, 0, Offset)
+                Right.Size = UDim2.new(0.5, -3, 1, -Offset)
             end
 
-            Left.Position = UDim2.fromOffset(0, Offset)
-            Left.Size = UDim2.new(0.5, -3, 1, -Offset)
-            Right.Position = UDim2.new(1, 0, 0, Offset)
-            Right.Size = UDim2.new(0.5, -3, 1, -Offset)
+            ApplyOffset()
+            task.defer(ApplyOffset)
         end
 
         function Tab:AddKeyBox(Callback)
@@ -3130,7 +3130,7 @@ function Library:CreateWindow(Info)
             end
             Window.ActiveTab = Tab
             Container.Visible = true
-            TweenService:Create(Button, Library.TweenInfo, { BackgroundTransparency = 0.88 }):Play()
+            TweenService:Create(Highlight, Library.TweenInfo, { BackgroundTransparency = 0.86 }):Play()
             TweenService:Create(Indicator, Library.TweenInfo, { BackgroundTransparency = 0 }):Play()
             Label.TextColor3 = S.FontColor
             if TabIcon and TabIcon:IsA("ImageLabel") then
@@ -3140,7 +3140,7 @@ function Library:CreateWindow(Info)
 
         function Tab:Hide()
             Container.Visible = false
-            TweenService:Create(Button, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
+            TweenService:Create(Highlight, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
             TweenService:Create(Indicator, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
             Label.TextColor3 = S.MutedColor
             if TabIcon and TabIcon:IsA("ImageLabel") then

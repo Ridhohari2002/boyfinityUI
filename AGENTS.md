@@ -9,7 +9,7 @@ Read this before touching any script. The short version: **boyfinityUI is a UI l
 ## 1. What boyfinityUI is
 
 - A Roblox UI library built on Obsidian (MIT).
-- Loader: `init.lua`, which fetches `Library.lua` and `addons/` from the same repo.
+- Loader: `init.lua`, which fetches `Library.lua` from the same repo.
 - API shape: `Window → Tab → Groupbox → Element`, modeled after LinoriaLib.
 - State lives in two global tables: `Boyfinity.Options` and `Boyfinity.Toggles`.
 - Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes.
@@ -17,9 +17,8 @@ Read this before touching any script. The short version: **boyfinityUI is a UI l
 Repo layout:
 
 ```
-init.lua          wrapper: theme, window, profile card
-Library.lua       vendored Obsidian core
-addons/           ThemeManager, SaveManager
+init.lua          wrapper: themes, window, profile card
+Library.lua       renderer and element API
 Example.lua       full demo
 docs/             documentation site
 preview/          interactive UI mockup
@@ -415,7 +414,7 @@ end
 
 **Icons.** Lucide names (`"user"`, `"eye"`, `"settings"`) or asset ids both work.
 
-**Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Wire `Boyfinity.SaveManager` instead, or leave the old config code disabled and note it.
+**Config systems.** If the old library had `SaveConfig` / `LoadConfiguration`, do not fake it. Call `Boyfinity:SaveConfig(name)` / `Boyfinity:LoadConfig(name)`, or leave the old config code disabled and note it.
 
 **Notifications.** Old `Content` becomes `Description`.
 

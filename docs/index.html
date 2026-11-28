@@ -551,7 +551,7 @@ local Boyfinity = loadstring(game:HttpGet(REPO .. "init.lua"))()
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
-    Footer = "v1.0.0",
+    Footer = "v2.0.0",
     Theme = "Boyfinity",
 })
 
@@ -566,17 +566,17 @@ Box:AddToggle("MyToggle", {
 
         <h2>What you get</h2>
         <ul>
-          <li><strong>Window</strong> with search, tabs, dragging, resizing, and mobile support.</li>
+          <li><strong>Window</strong> with search, tabs, dragging, resizing, and mobile scaling.</li>
           <li><strong>Profile card</strong> with avatar, username, tier tag, and name sensor.</li>
           <li><strong>Elements</strong>: labels, buttons, toggles, checkboxes, inputs, sliders, dropdowns, keybinds, color pickers, dividers, images.</li>
-          <li><strong>Addons</strong>: ThemeManager and SaveManager, wired the same way as Obsidian.</li>
-          <li><strong>Themes</strong>: Boyfinity, Midnight, Sakura, Mint, plus every Obsidian theme.</li>
+          <li><strong>Config</strong>: built-in <code>SaveConfig</code> and <code>LoadConfig</code>, no addon file.</li>
+          <li><strong>Themes</strong>: Boyfinity, Midnight, Sakura, Mint.</li>
         </ul>
 
-        <div class="callout"><span class="k">Note</span><span>The library is a wrapper around Obsidian. Any Obsidian element call works unchanged. The wrapper only adds branding, themes, and the profile card.</span></div>
+        <div class="callout"><span class="k">Note</span><span>The renderer is our own, drawn from scratch to match the preview. The API is modeled after Obsidian so existing element calls keep working.</span></div>
 
         <h2>Hosting</h2>
-        <p>Upload the <code>boyfinityUI</code> folder to a raw host, then point <code>getgenv().BoyfinityRepo</code> at it before loading <code>init.lua</code>. The repo must keep <code>Library.lua</code> and <code>addons/</code> at the same paths.</p>
+        <p>Upload the <code>boyfinityUI</code> folder to a raw host, then point <code>getgenv().BoyfinityRepo</code> at it before loading <code>init.lua</code>. The repo must keep <code>Library.lua</code> next to <code>init.lua</code>.</p>
       `,
     },
 
@@ -585,15 +585,12 @@ Box:AddToggle("MyToggle", {
       group: 'Introduction',
       html: `
         <h1>Installation</h1>
-        <p class="lede">One folder, three files fetched at runtime. No build step, no dependencies.</p>
+        <p class="lede">One folder, two files fetched at runtime. No build step, no dependencies.</p>
 
         <h2>Folder layout</h2>
         <pre><code>boyfinityUI/
   init.lua
   Library.lua
-  addons/
-    ThemeManager.lua
-    SaveManager.lua
   Example.lua
 </code></pre>
 
@@ -1207,7 +1204,7 @@ Profile:SetUser({
           <li><code>Profile:SetPremium(true)</code> flips the tag without touching the name or avatar.</li>
           <li>Clicking the tag flips nothing by itself. Tier is set by you.</li>
           <li>Clicking the eye toggles <code>Profile.NameSensor</code> and masks the username.</li>
-          <li>All colors are theme registered, so ThemeManager updates the card too.</li>
+          <li>All colors are theme registered, so a theme change updates the card too.</li>
         </ul>
 
         <div class="callout"><span class="k">Note</span><span>Premium here means your script's tier, not Roblox Premium. Default value is read from <code>LocalPlayer.MembershipType</code> when you do not pass one.</span></div>
@@ -1251,7 +1248,7 @@ end</code></pre>
       badge: 'NEW',
       html: `
         <h1>Themes</h1>
-        <p class="lede">Four brand presets plus every Obsidian theme through ThemeManager.</p>
+        <p class="lede">Four brand presets, applied through one scheme table.</p>
 
         <h2>Apply</h2>
         <pre><code>Boyfinity:SetTheme("Boyfinity")
@@ -1279,7 +1276,7 @@ Boyfinity:SetTheme("Mint")</code></pre>
           </tbody>
         </table>
 
-        <p>ThemeManager still lists its own built-ins. Both systems write to the same scheme table, so they can be mixed.</p>
+        <p>Sidebar, content, and muted text colors are derived from the five base values. A theme change updates every registered instance in place.</p>
       `,
     },
 
@@ -1581,41 +1578,31 @@ local shifted = Library:GetBetterColor(Color3.new(1, 0, 0), 0.1)</code></pre>
       `,
     },
 
-    savemanager: {
-      title: 'SaveManager',
+    config: {
+      title: 'Config',
       group: 'Addons',
       html: `
-        <h1>SaveManager</h1>
-        <p class="lede">Configs, autoload, folders. Same API as Obsidian.</p>
+        <h1>Config</h1>
+        <p class="lede">Built-in save and load. No addon file, no folder setup.</p>
 
-        <pre><code>local SaveManager = Boyfinity.SaveManager
+        <pre><code>-- Save every registered option under a name
+Boyfinity:SaveConfig("main")
 
-SaveManager:SetLibrary(Boyfinity.Library)
-SaveManager:IgnoreThemeSettings()
-SaveManager:SetIgnoreIndexes({ "ThemeSelect" })
-SaveManager:SetFolder("boyfinityUI/settings")
-SaveManager:BuildConfigSection(Tab)
-SaveManager:LoadAutoloadConfig()</code></pre>
+-- Restore it later
+Boyfinity:LoadConfig("main")</code></pre>
 
-        <h2>Ignore keys</h2>
-        <p>Use <code>SetIgnoreIndexes</code> for anything that must not be saved per config: menu keybinds, theme selectors, debug toggles.</p>
-      `,
-    },
+        <h2>What gets saved</h2>
+        <p>Every entry in <code>Boyfinity.Options</code> and <code>Boyfinity.Toggles</code>, keyed by the index you passed to the element. Colors are stored as RGB and restored as <code>Color3</code>. Multi-dropdowns keep their set shape.</p>
 
-    thememanager: {
-      title: 'ThemeManager',
-      group: 'Addons',
-      html: `
-        <h1>ThemeManager</h1>
-        <p class="lede">Theme browser, custom themes on disk, default theme persistence.</p>
+        <h2>Where it lives</h2>
+        <p>With <code>writefile</code> available, configs go to <code>boyfinityUI/&lt;name&gt;.json</code>. Without file access they are kept in <code>getgenv().boyfinityUI_Configs</code> for the session.</p>
 
-        <pre><code>local ThemeManager = Boyfinity.ThemeManager
+        <h2>Manual control</h2>
+        <pre><code>local data = Boyfinity.Library:GetConfig()
+Boyfinity.Library:ApplyConfig(data)</code></pre>
 
-ThemeManager:SetLibrary(Boyfinity.Library)
-ThemeManager:SetFolder("boyfinityUI")
-ThemeManager:ApplyToTab(SettingsTab)</code></pre>
-
-        <p>ThemeManager ships the Obsidian theme list. The four boyfinity presets live on <code>Boyfinity.Themes</code> and can be applied directly with <code>Boyfinity:SetTheme</code>.</p>
+        <h2>Ignoring values</h2>
+        <p>Nothing is auto-saved on change. Call <code>SaveConfig</code> from a button, on unload, or on a timer. Skip values by not registering them, or by removing the key from the table returned by <code>GetConfig</code> before writing it yourself.</p>
       `,
     },
   };
@@ -1626,7 +1613,7 @@ ThemeManager:ApplyToTab(SettingsTab)</code></pre>
     'tabs', 'groupboxes', 'tabboxes',
     'labels', 'buttons', 'toggles', 'checkboxes', 'inputs', 'sliders', 'dropdowns', 'keybinds', 'colorpickers', 'dividers', 'images',
     'profile-bar', 'name-sensor', 'themes',
-    'savemanager', 'thememanager',
+    'config',
   ];
 
   const navEl = document.getElementById('nav');

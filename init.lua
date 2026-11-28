@@ -1,6 +1,6 @@
 --[[
     boyfinityUI
-    A Roblox UI library built on top of Obsidian (MIT, deividcomsono).
+    A Roblox UI library inspired by Obsidian (MIT, deividcomsono).
     Repo override: getgenv().BoyfinityRepo = "https://raw.githubusercontent.com/<you>/<repo>/main/"
 ]]
 
@@ -8,23 +8,33 @@ local Repo = (getgenv and getgenv().BoyfinityRepo)
     or "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/"
 
 local Library = loadstring(game:HttpGet(Repo .. "Library.lua"))()
-local ThemeManager = loadstring(game:HttpGet(Repo .. "addons/ThemeManager.lua"))()
-local SaveManager = loadstring(game:HttpGet(Repo .. "addons/SaveManager.lua"))()
 
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Boyfinity = {
-    Version = "1.0.0",
+    Version = "2.0.0",
     Library = Library,
-    ThemeManager = ThemeManager,
-    SaveManager = SaveManager,
     Options = Library.Options,
     Toggles = Library.Toggles,
     Themes = {},
 }
 
---// Themes \\--
+--// color helpers \\--
+
+local function Mix(A, B, Alpha)
+    return Color3.new(
+        A.R + (B.R - A.R) * Alpha,
+        A.G + (B.G - A.G) * Alpha,
+        A.B + (B.B - A.B) * Alpha
+    )
+end
+
+local function Darken(Color, Amount)
+    return Mix(Color, Color3.new(0, 0, 0), Amount)
+end
+
+--// themes \\--
 
 Boyfinity.Themes = {
     Boyfinity = {
@@ -32,7 +42,7 @@ Boyfinity.Themes = {
         MainColor = Color3.fromRGB(18, 18, 26),
         AccentColor = Color3.fromRGB(139, 92, 246),
         OutlineColor = Color3.fromRGB(38, 38, 54),
-        FontColor = Color3.fromRGB(255, 255, 255),
+        FontColor = Color3.fromRGB(244, 244, 248),
     },
     Midnight = {
         BackgroundColor = Color3.fromRGB(8, 11, 18),
@@ -66,17 +76,33 @@ function Boyfinity:SetTheme(Theme)
         return
     end
 
+    local Scheme = Library.Scheme
     for Index, Value in Theme do
-        Library.Scheme[Index] = Value
+        Scheme[Index] = Value
     end
 
+    Scheme.SidebarColor = Darken(Scheme.BackgroundColor, 0.3)
+    Scheme.ContentColor = Mix(Scheme.BackgroundColor, Scheme.MainColor, 0.35)
+    Scheme.MutedColor = Mix(Scheme.FontColor, Scheme.BackgroundColor, 0.55)
+
     Library:UpdateColorsUsingRegistry()
+
+    local Active = Library.Window and Library.Window.ActiveTab
+    if Active then
+        Active.Button.BackgroundColor3 = Scheme.AccentColor
+        if Active.Indicator then
+            Active.Indicator.BackgroundColor3 = Scheme.AccentColor
+        end
+    end
 end
 
---// Small builders \\--
+--// small builders \\--
 
 local function New(ClassName, Properties, Parent)
     local Instance = Instance.new(ClassName)
+    pcall(function()
+        Instance.BorderSizePixel = 0
+    end)
     for Property, Value in Properties do
         Instance[Property] = Value
     end
@@ -89,26 +115,24 @@ end
 local function NewText(Properties, Parent)
     local Label = New("TextLabel", Properties, Parent)
     Label.BackgroundTransparency = 1
+    Label.BorderSizePixel = 0
     Label.FontFace = Library.Scheme.Font
     Label.TextColor3 = Library.Scheme.FontColor
-    Library:AddToRegistry(Label, { TextColor3 = "FontColor" })
     return Label
 end
 
-local function NewLine(Parent, Color)
+local function NewLine(Parent)
     local Line = New("Frame", {
-        BackgroundColor3 = Color or Library.Scheme.OutlineColor,
+        BackgroundColor3 = Library.Scheme.OutlineColor,
         BorderSizePixel = 0,
         Size = UDim2.new(1, 0, 0, 1),
         Parent = Parent,
     })
-    if not Color then
-        Library:AddToRegistry(Line, { BackgroundColor3 = "OutlineColor" })
-    end
+    Library:AddToRegistry(Line, { BackgroundColor3 = "OutlineColor" })
     return Line
 end
 
---// Drawn eye icon (no asset dependency) \\--
+--// drawn eye icon \\--
 
 local function CreateEyeIcon(Parent, Off)
     local Holder = New("Frame", {
@@ -159,28 +183,15 @@ local function CreateEyeIcon(Parent, Off)
     return Holder
 end
 
---// Profile bar \\--
+--// profile card \\--
 
 local function BuildProfileBar(Window, Info)
-    local MainFrame = Window.MainFrame
-    if not MainFrame then
+    local Sidebar = Window.Sidebar
+    if not Sidebar then
         return nil
     end
 
-    local TabsFrame
-    for _, Child in MainFrame:GetChildren() do
-        if
-            Child:IsA("ScrollingFrame")
-            and math.abs(Child.Position.Y.Offset - 49) < 1
-            and Child.Size.X.Offset > 0
-        then
-            TabsFrame = Child
-            break
-        end
-    end
-
     local CardHeight = 58
-    local FooterHeight = 20
     local Radius = Library.CornerRadius
 
     local Card = New("Frame", {
@@ -189,15 +200,14 @@ local function BuildProfileBar(Window, Info)
         BackgroundColor3 = Library.Scheme.MainColor,
         BorderSizePixel = 0,
         ClipsDescendants = true,
-        Position = UDim2.new(0, 0, 1, -FooterHeight),
-        Size = UDim2.new(0, TabsFrame and TabsFrame.AbsoluteSize.X or 180, 0, CardHeight),
+        Position = UDim2.new(0, 0, 1, 0),
+        Size = UDim2.new(1, 0, 0, CardHeight),
         ZIndex = 6,
-    }, MainFrame)
+    }, Sidebar)
     Library:AddToRegistry(Card, { BackgroundColor3 = "MainColor" })
-    New("UICorner", { CornerRadius = UDim.new(0, Radius), Parent = Card })
     NewLine(Card)
 
-    -- Avatar
+    -- avatar
     local AvatarFrame = New("Frame", {
         BackgroundColor3 = Library.Scheme.MainColor,
         Position = UDim2.new(0, 8, 0.5, 0),
@@ -206,7 +216,7 @@ local function BuildProfileBar(Window, Info)
         ClipsDescendants = true,
         Parent = Card,
     })
-    New("UICorner", { CornerRadius = UDim.new(0, math.max(6, Radius + 4)), Parent = AvatarFrame })
+    New("UICorner", { CornerRadius = UDim.new(0, 10), Parent = AvatarFrame })
 
     local AvatarGradient = New("Frame", {
         BackgroundColor3 = Color3.new(1, 1, 1),
@@ -214,7 +224,7 @@ local function BuildProfileBar(Window, Info)
         ZIndex = 1,
         Parent = AvatarFrame,
     })
-    New("UICorner", { CornerRadius = UDim.new(0, math.max(6, Radius + 4)), Parent = AvatarGradient })
+    New("UICorner", { CornerRadius = UDim.new(0, 10), Parent = AvatarGradient })
     New("UIGradient", {
         Color = ColorSequence.new(Color3.fromRGB(139, 92, 246), Color3.fromRGB(56, 189, 248)),
         Rotation = 35,
@@ -224,7 +234,7 @@ local function BuildProfileBar(Window, Info)
     local Initial = NewText({
         Size = UDim2.fromScale(1, 1),
         Text = "?",
-        TextSize = 16,
+        TextSize = 15,
         ZIndex = 2,
         Parent = AvatarFrame,
     })
@@ -238,14 +248,29 @@ local function BuildProfileBar(Window, Info)
         ZIndex = 3,
         Parent = AvatarFrame,
     })
-    New("UICorner", { CornerRadius = UDim.new(0, math.max(6, Radius + 4)), Parent = Avatar })
+    New("UICorner", { CornerRadius = UDim.new(0, 10), Parent = Avatar })
 
-    -- Name + tag
+    local Status = New("Frame", {
+        AnchorPoint = Vector2.new(1, 1),
+        BackgroundColor3 = Color3.fromRGB(52, 211, 153),
+        Position = UDim2.fromScale(1, 1),
+        Size = UDim2.fromOffset(9, 9),
+        ZIndex = 4,
+        Parent = AvatarFrame,
+    })
+    New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Status })
+    New("UIStroke", {
+        Color = Library.Scheme.MainColor,
+        Thickness = 2,
+        Parent = Status,
+    })
+
+    -- name + tag
     local NameLabel = NewText({
         Position = UDim2.fromOffset(52, 9),
         Size = UDim2.new(1, -52 - 36, 0, 16),
         Text = "Player",
-        TextSize = 13,
+        TextSize = 12,
         TextTruncate = Enum.TextTruncate.AtEnd,
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = Card,
@@ -253,8 +278,8 @@ local function BuildProfileBar(Window, Info)
 
     local Tag = New("Frame", {
         BackgroundColor3 = Color3.fromRGB(38, 42, 54),
-        Position = UDim2.fromOffset(52, 30),
-        Size = UDim2.fromOffset(0, 16),
+        Position = UDim2.fromOffset(52, 29),
+        Size = UDim2.fromOffset(0, 15),
         AutomaticSize = Enum.AutomaticSize.X,
         Parent = Card,
     })
@@ -264,23 +289,31 @@ local function BuildProfileBar(Window, Info)
         PaddingRight = UDim.new(0, 6),
         Parent = Tag,
     })
+    New("UIListLayout", {
+        FillDirection = Enum.FillDirection.Horizontal,
+        VerticalAlignment = Enum.VerticalAlignment.Center,
+        Padding = UDim.new(0, 4),
+        SortOrder = Enum.SortOrder.LayoutOrder,
+        Parent = Tag,
+    })
 
     local TagIcon = New("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.fromOffset(10, 10),
+        Size = UDim2.fromOffset(9, 9),
+        LayoutOrder = 0,
         Parent = Tag,
     })
 
     local TagLabel = NewText({
-        Position = UDim2.fromOffset(13, 0),
-        Size = UDim2.fromScale(0, 1),
         AutomaticSize = Enum.AutomaticSize.X,
+        Size = UDim2.new(0, 0, 1, 0),
         Text = "FREE",
-        TextSize = 9,
+        TextSize = 8,
+        LayoutOrder = 1,
         Parent = Tag,
     })
 
-    -- Name sensor toggle (eye)
+    -- eye button
     local EyeButton = New("TextButton", {
         AnchorPoint = Vector2.new(1, 0.5),
         AutoButtonColor = false,
@@ -337,6 +370,7 @@ local function BuildProfileBar(Window, Info)
     local function RefreshName()
         local Name = Profile.User.Name or "Player"
         NameLabel.Text = Sensor.Value and Mask(Name) or Name
+        NameLabel.TextColor3 = Sensor.Value and Library.Scheme.MutedColor or Library.Scheme.FontColor
     end
 
     local function RefreshTag()
@@ -363,7 +397,7 @@ local function BuildProfileBar(Window, Info)
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 BackgroundColor3 = TagLabel.TextColor3,
                 Position = UDim2.fromScale(0.5, 0.5),
-                Size = UDim2.fromOffset(5, 5),
+                Size = UDim2.fromOffset(4, 4),
                 Parent = TagIcon,
             })
             New("UICorner", { CornerRadius = UDim.new(0.5, 0), Parent = Dot })
@@ -375,6 +409,8 @@ local function BuildProfileBar(Window, Info)
             Child:Destroy()
         end
         CreateEyeIcon(EyeHolder, Sensor.Value)
+        EyeButton.BackgroundColor3 = Sensor.Value and Library.Scheme.AccentColor or Library.Scheme.MainColor
+        EyeButton.BackgroundTransparency = Sensor.Value and 0.86 or 1
     end
 
     function Sensor:SetValue(Value)
@@ -391,14 +427,14 @@ local function BuildProfileBar(Window, Info)
     end
 
     EyeButton.MouseEnter:Connect(function()
-        TweenService:Create(EyeButton, Library.TweenInfo, {
-            BackgroundTransparency = 0.75,
-        }):Play()
+        if not Sensor.Value then
+            TweenService:Create(EyeButton, Library.TweenInfo, { BackgroundTransparency = 0.92 }):Play()
+        end
     end)
     EyeButton.MouseLeave:Connect(function()
-        TweenService:Create(EyeButton, Library.TweenInfo, {
-            BackgroundTransparency = 1,
-        }):Play()
+        if not Sensor.Value then
+            TweenService:Create(EyeButton, Library.TweenInfo, { BackgroundTransparency = 1 }):Play()
+        end
     end)
     EyeButton.MouseButton1Click:Connect(function()
         Sensor:SetValue(not Sensor.Value)
@@ -429,26 +465,10 @@ local function BuildProfileBar(Window, Info)
         RefreshTag()
     end
 
-    -- Keep the card aligned with the sidebar and hide it when compacted.
-    if TabsFrame then
-        local BaseHeight = TabsFrame.Size.Y.Offset
-
-        local function SyncSize()
-            local Width = TabsFrame.AbsoluteSize.X
-            Card.Size = UDim2.new(0, Width, 0, CardHeight)
-
-            local Compacted = Width < 96
-            Card.Visible = not Compacted
-
-            local TargetHeight = Compacted and BaseHeight or (BaseHeight - CardHeight)
-            if math.abs(TabsFrame.Size.Y.Offset - TargetHeight) > 0.5 then
-                TabsFrame.Size = UDim2.new(TabsFrame.Size.X.Scale, TabsFrame.Size.X.Offset, 1, TargetHeight)
-            end
-        end
-
-        TabsFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(SyncSize)
-        TabsFrame:GetPropertyChangedSignal("Size"):Connect(SyncSize)
-        SyncSize()
+    -- reserve space for the card inside the sidebar
+    local Tabs = Window.Tabs
+    if Tabs then
+        Tabs.Size = UDim2.new(1, 0, 1, -CardHeight)
     end
 
     RefreshEye()
@@ -458,7 +478,7 @@ local function BuildProfileBar(Window, Info)
     return Profile
 end
 
---// Window \\--
+--// window \\--
 
 function Boyfinity:CreateWindow(Info)
     Info = Info or {}
@@ -481,6 +501,14 @@ end
 
 function Boyfinity:Unload()
     return Library:Unload()
+end
+
+function Boyfinity:SaveConfig(Name)
+    return Library:SaveConfig(Name)
+end
+
+function Boyfinity:LoadConfig(Name)
+    return Library:LoadConfig(Name)
 end
 
 if getgenv then

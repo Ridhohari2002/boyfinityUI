@@ -1,12 +1,13 @@
 # boyfinityUI
 
-A dark Roblox UI library built on top of [Obsidian](https://github.com/deividcomsono/Obsidian) (MIT, deividcomsono).
+A dark Roblox UI library. Own renderer, API modeled after [Obsidian](https://github.com/deividcomsono/Obsidian) (MIT, deividcomsono).
 
-What it adds on top of the base library:
+What it adds on top of that API:
 
 - A profile card at the bottom of the sidebar: Roblox avatar, username, premium or free tag, and a name sensor button.
 - Four brand themes: Boyfinity, Midnight, Sakura, Mint.
 - A wrapper API: `Boyfinity:CreateWindow`, `Boyfinity:SetTheme`, `Boyfinity:Notify`, `Boyfinity:Unload`.
+- Built-in config save and load.
 
 ![Preview](preview/preview.png)
 
@@ -17,7 +18,7 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
-    Footer = "v1.0.0",
+    Footer = "v2.0.0",
     Theme = "Boyfinity",
 })
 
@@ -68,15 +69,21 @@ Boyfinity:SetTheme({
 
 ```
 boyfinityUI/
-  init.lua              wrapper: theme, window, profile card
-  Library.lua           vendored Obsidian core
-  addons/
-    ThemeManager.lua
-    SaveManager.lua
+  init.lua              wrapper: themes, window, profile card
+  Library.lua           renderer and element API
   Example.lua           full demo script
   preview/index.html    interactive UI mockup
   docs/index.html       documentation site
 ```
+
+## Config
+
+```lua
+Boyfinity:SaveConfig("main")
+Boyfinity:LoadConfig("main")
+```
+
+Every option and toggle is serialized. With `writefile` the config lands in `boyfinityUI/<name>.json`; without it, in `getgenv().boyfinityUI_Configs`.
 
 ## Docs and preview
 

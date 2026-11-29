@@ -12,7 +12,7 @@ Read this before touching any script. The short version: **boyfinityUI is a UI l
 - Loader: `init.lua`, which fetches `Library.lua` from the same repo.
 - API shape: `Window → Tab → Groupbox → Element`.
 - State lives in two global tables: `Boyfinity.Options` and `Boyfinity.Toggles`.
-- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes, built-in config save/load, window subtitle/icon/font, and a mobile open/close button.
+- Extras: profile card (`Window.ProfileBar`), name sensor, tier tag, themes, built-in config save/load, window subtitle/icon/font, floating tooltips, and a mobile open/close button.
 
 Repo layout:
 
@@ -104,16 +104,16 @@ Box:AddLabel("Status: idle")
 Box:AddLabel("Wrapped text", true)
 Box:AddDivider()
 
-Box:AddButton({ Text = "Run", Func = function() end })          -- Func, not Callback
-Box:AddToggle("Enabled", { Text = "Enable", Default = false })
-Box:AddCheckbox("VisibleCheck", { Text = "Visible check", Default = true })
-Box:AddInput("Webhook", { Text = "Webhook", Default = "", Placeholder = "https://..." })
-Box:AddSlider("FOV", { Text = "FOV", Min = 10, Max = 360, Default = 80, Rounding = 0 })
-Box:AddDropdown("Hitbox", { Text = "Hitbox", Values = { "Head", "Chest" }, Default = "Head" })
-Box:AddDropdown("Flags", { Text = "Flags", Values = { "A", "B" }, Multi = true })
+Box:AddButton({ Text = "Run", Func = function() end, Tooltip = "Starts feature" })          -- Func, not Callback
+Box:AddToggle("Enabled", { Text = "Enable", Default = false, Tooltip = "Enables feature" })
+Box:AddCheckbox("VisibleCheck", { Text = "Visible check", Default = true, Tooltip = "Checks visibility" })
+Box:AddInput("Webhook", { Text = "Webhook", Default = "", Placeholder = "https://...", Tooltip = "Discord webhook URL" })
+Box:AddSlider("FOV", { Text = "FOV", Min = 10, Max = 360, Default = 80, Rounding = 0, Tooltip = "Field of view radius" })
+Box:AddDropdown("Hitbox", { Text = "Hitbox", Values = { "Head", "Chest" }, Default = "Head", Tooltip = "Target bone" })
+Box:AddDropdown("Flags", { Text = "Flags", Values = { "A", "B" }, Multi = true, Tooltip = "Active flags" })
 
-Box:AddLabel("Key"):AddKeyPicker("AimKey", { Default = "MB2", Mode = "Hold" })
-Box:AddLabel("Color"):AddColorPicker("Accent", { Default = Color3.fromRGB(139, 92, 246) })
+Box:AddLabel("Key", false, "Keybind tooltip"):AddKeyPicker("AimKey", { Default = "MB2", Mode = "Hold", Tooltip = "Activation key" })
+Box:AddLabel("Color", false, "Color tooltip"):AddColorPicker("Accent", { Default = Color3.fromRGB(139, 92, 246), Tooltip = "Color picker" })
 ```
 
 ### State
@@ -282,6 +282,7 @@ local MenuBox = SettingsTab:AddLeftGroupbox("Menu", "menu")
 MenuBox:AddToggle("MenuKeybindMenu", {
     Text = "Keybind menu",
     Default = false,
+    Tooltip = "Shows or hides the floating keybind list.",
     Callback = function(Value)
         Library.KeybindMenu:SetVisible(Value)
         if Value then
@@ -293,6 +294,7 @@ MenuBox:AddToggle("MenuKeybindMenu", {
 MenuBox:AddToggle("MenuCursor", {
     Text = "Custom cursor",
     Default = true,
+    Tooltip = "Replaces the system cursor while the menu is open.",
     Callback = function(Value)
         Boyfinity:SetCustomCursor(Value)
     end,
@@ -302,6 +304,7 @@ MenuBox:AddDropdown("MenuNotifySide", {
     Text = "Notification side",
     Values = { "Left", "Right" },
     Default = "Right",
+    Tooltip = "Screen side where toast notifications appear.",
     Callback = function(Value)
         Library:SetNotifySide(Value)
     end,
@@ -314,14 +317,16 @@ MenuBox:AddSlider("MenuDPI", {
     Default = 100,
     Rounding = 0,
     Suffix = "%",
+    Tooltip = "Scales the window size from 50% to 150%.",
     Callback = function(Value)
         Boyfinity:SetDPIScale(Value / 100)
     end,
 })
 
-local MenuBind = MenuBox:AddLabel("Menu bind"):AddKeyPicker("MenuKey", {
+local MenuBind = MenuBox:AddLabel("Menu bind", false, "Key used to open and close the UI."):AddKeyPicker("MenuKey", {
     Default = Library.MenuKey,     -- RightShift
     Mode = "Toggle",
+    Tooltip = "Key used to open and close the UI.",
 })
 
 MenuBind:OnChanged(function()
@@ -331,6 +336,7 @@ end)
 MenuBox:AddToggle("MenuWatermark", {
     Text = "Show watermark",
     Default = true,
+    Tooltip = "Shows or hides the floating watermark overlay.",
     Callback = function(Value)
         Library:SetWatermarkVisibility(Value)
     end,
@@ -343,13 +349,15 @@ ThemesBox:AddDropdown("ThemePreset", {
     Text = "Theme",
     Values = Boyfinity.ThemeNames,
     Default = "Boyfinity",
+    Tooltip = "Switches the UI color preset.",
     Callback = function(Value)
         Boyfinity:SetTheme(Value)
     end,
 })
 
-ThemesBox:AddLabel("Accent"):AddColorPicker("ThemeAccent", {
+ThemesBox:AddLabel("Accent", false, "Overrides the accent color."):AddColorPicker("ThemeAccent", {
     Default = Library.Scheme.AccentColor,
+    Tooltip = "Overrides the accent color.",
     Callback = function(Color)
         Boyfinity:SetAccent(Color)
     end,
@@ -374,11 +382,13 @@ ConfigBox:AddInput("ConfigName", {
     Text = "Config name",
     Default = "default",
     Placeholder = "default",
+    Tooltip = "File name used when saving or loading a config.",
 })
 
 ConfigBox:AddDropdown("ConfigList", {
     Text = "Saved configs",
     Values = Boyfinity:ListConfigs(),
+    Tooltip = "Select a saved config to fill the name input.",
     Callback = function(Value)
         Boyfinity.Options.ConfigName:SetValue(Value)
     end,
@@ -386,6 +396,7 @@ ConfigBox:AddDropdown("ConfigList", {
 
 ConfigBox:AddButton({
     Text = "Save config",
+    Tooltip = "Saves current settings under Config name.",
     Func = function()
         local Name = ConfigName()
         if not Name then
@@ -400,6 +411,7 @@ ConfigBox:AddButton({
 
 ConfigBox:AddButton({
     Text = "Save as autoload",
+    Tooltip = "Saves Config name and loads it automatically on start.",
     Func = function()
         local Name = ConfigName()
         if not Name then
@@ -417,6 +429,7 @@ ConfigBox:AddButton({
 
 ConfigBox:AddButton({
     Text = "Overwrite autoload",
+    Tooltip = "Updates the active autoload config with current settings.",
     Func = function()
         local Name = Boyfinity:GetAutoload()
         if not Name then
@@ -434,6 +447,7 @@ ConfigBox:AddButton({
 
 ConfigBox:AddButton({
     Text = "Load config",
+    Tooltip = "Loads the config specified in Config name.",
     Func = function()
         local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
         Boyfinity:Notify({ Title = "Config", Description = Ok and "Loaded." or "Load failed.", Time = 3 })
@@ -442,6 +456,7 @@ ConfigBox:AddButton({
 
 ConfigBox:AddButton({
     Text = "Delete config",
+    Tooltip = "Deletes the config specified in Config name.",
     Func = function()
         local Ok = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
         Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
@@ -453,10 +468,12 @@ ConfigBox:AddInput("ImportData", {
     Text = "Import string",
     Default = "",
     Placeholder = "paste exported JSON",
+    Tooltip = "Paste exported config JSON here if clipboard is unavailable.",
 })
 
 ConfigBox:AddButton({
     Text = "Export config",
+    Tooltip = "Copies current config JSON to clipboard.",
     Func = function()
         local Encoded = Boyfinity:ExportConfig()
         if not Encoded then
@@ -473,6 +490,7 @@ ConfigBox:AddButton({
 
 ConfigBox:AddButton({
     Text = "Import config",
+    Tooltip = "Imports config JSON from input or clipboard.",
     Func = function()
         local Data = Boyfinity.Options.ImportData.Value
         if Data == "" and getclipboard then
@@ -770,6 +788,8 @@ end
 **Keybinds.** `Hold` means `:GetState()` is true while held. `Toggle` means the callback receives the new state. `Press` fires once per press. Do not mix them.
 
 **Colors.** Always `Color3`. If the old library used hex strings, convert once at creation, not in logic.
+
+**Tooltips.** Pass `Tooltip = "..."` on any element, or `Tooltip` / `DisabledTooltip` in info tables. Pass `SetTooltip(text)` dynamically on any returned element API.
 
 **Icons.** Lucide names (`"user"`, `"eye"`, `"settings"`) or asset ids both work.
 

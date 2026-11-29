@@ -365,6 +365,118 @@ PopupCatcher.MouseButton1Click:Connect(function()
     Library:ClosePopup()
 end)
 
+--// tooltip \\--
+
+local TooltipBox = New("Frame", {
+    AutomaticSize = Enum.AutomaticSize.XY,
+    BackgroundColor3 = S.MainColor,
+    BorderSizePixel = 0,
+    Visible = false,
+    ZIndex = 350,
+    Parent = ScreenGui,
+})
+Corner(TooltipBox, 4)
+Stroke(TooltipBox, S.OutlineColor)
+Pad(TooltipBox, 8, 8, 5, 5)
+Bind(TooltipBox, { BackgroundColor3 = "MainColor" })
+New("UISizeConstraint", {
+    MaxSize = Vector2.new(240, 200),
+    Parent = TooltipBox,
+})
+
+local TooltipLabel = Text(TooltipBox, {
+    AutomaticSize = Enum.AutomaticSize.XY,
+    Size = UDim2.fromOffset(0, 0),
+    Text = "",
+    TextSize = 10,
+    TextWrapped = true,
+    ZIndex = 351,
+    Parent = TooltipBox,
+})
+
+local ActiveTooltipOwner
+
+local function PositionTooltip(X, Y)
+    local Viewport = ScreenGui.AbsoluteSize
+    local BoxSize = TooltipBox.AbsoluteSize
+    local PosX = math.clamp(X + 14, 6, math.max(6, Viewport.X - BoxSize.X - 6))
+    local PosY = math.clamp(Y + 14, 6, math.max(6, Viewport.Y - BoxSize.Y - 6))
+    TooltipBox.Position = UDim2.fromOffset(PosX, PosY)
+end
+
+local function HideTooltip(Owner)
+    if Owner == nil or ActiveTooltipOwner == Owner then
+        ActiveTooltipOwner = nil
+        TooltipBox.Visible = false
+    end
+end
+
+Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
+    if ActiveTooltipOwner and Input.UserInputType == Enum.UserInputType.MouseMovement then
+        PositionTooltip(Input.Position.X, Input.Position.Y)
+    end
+end))
+
+local function AttachTooltip(Target, Api, Info)
+    local NormalText = Info and Info.Tooltip
+    local DisabledText = Info and Info.DisabledTooltip
+
+    local function ResolveText()
+        if Api and Api.Disabled and DisabledText ~= nil then
+            return tostring(DisabledText)
+        end
+        if NormalText ~= nil then
+            return tostring(NormalText)
+        end
+        return ""
+    end
+
+    Target.MouseEnter:Connect(function()
+        local Message = ResolveText()
+        if Message == "" then
+            return
+        end
+        ActiveTooltipOwner = Target
+        TooltipLabel.Text = Message
+        TooltipBox.Visible = true
+        local Pos = UserInputService:GetMouseLocation()
+        PositionTooltip(Pos.X, Pos.Y)
+    end)
+
+    Target.MouseLeave:Connect(function()
+        HideTooltip(Target)
+    end)
+
+    Target.AncestryChanged:Connect(function(_, Parent)
+        if not Parent then
+            HideTooltip(Target)
+        end
+    end)
+
+    if Api then
+        Api.Tooltip = NormalText
+        Api.DisabledTooltip = DisabledText
+        Api.HasTooltip = NormalText ~= nil or DisabledText ~= nil
+        function Api:SetTooltip(NewText, NewDisabledText)
+            NormalText = NewText
+            if NewDisabledText ~= nil then
+                DisabledText = NewDisabledText
+            end
+            Api.Tooltip = NormalText
+            Api.DisabledTooltip = DisabledText
+            Api.HasTooltip = NormalText ~= nil or DisabledText ~= nil
+            if ActiveTooltipOwner == Target then
+                local Message = ResolveText()
+                if Message == "" then
+                    HideTooltip(Target)
+                else
+                    TooltipLabel.Text = Message
+                end
+            end
+        end
+    end
+end
+
 local NotifySide = "Right"
 
 function Library:SetNotifySide(Side)
@@ -769,7 +881,7 @@ end)
 
 local ElementFactory = {}
 
-function ElementFactory.Label(Box, TextValue, Wrapped)
+function ElementFactory.Label(Box, TextValue, Wrapped, Tooltip)
     local Holder = New("Frame", {
         BackgroundTransparency = 1,
         Size = UDim2.new(1, 0, 0, 0),
@@ -819,6 +931,7 @@ function ElementFactory.Label(Box, TextValue, Wrapped)
         return ElementFactory.ColorPicker(Box, Api, Idx, Info)
     end
 
+    AttachTooltip(Holder, Api, { Tooltip = Tooltip })
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
     return Api
@@ -889,7 +1002,7 @@ function ElementFactory.Button(Box, Info)
     end)
 
     Holder.MouseButton1Click:Connect(function()
-        if Info.Disabled then
+        if Api.Disabled then
             return
         end
         SafeCallback(Info.Func or Info.Callback)
@@ -899,6 +1012,7 @@ function ElementFactory.Button(Box, Info)
         Type = "Button",
         Holder = Holder,
         TextLabel = Label,
+        Disabled = Info.Disabled == true,
         FilterText = Label.Text,
         UserVisible = true,
     }
@@ -922,6 +1036,7 @@ function ElementFactory.Button(Box, Info)
         Holder:Destroy()
     end
 
+    AttachTooltip(Holder, Api, Info)
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
     return Api
@@ -1031,6 +1146,7 @@ function ElementFactory.Toggle(Box, Idx, Info)
         Api:SetValue(not Api.Value)
     end)
 
+    AttachTooltip(Holder, Api, Info)
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1148,6 +1264,7 @@ function ElementFactory.Checkbox(Box, Idx, Info)
         Api:SetValue(not Api.Value)
     end)
 
+    AttachTooltip(Holder, Api, Info)
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1318,6 +1435,7 @@ function ElementFactory.Slider(Box, Idx, Info)
         end
     end))
 
+    AttachTooltip(Holder, Api, Info)
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1435,6 +1553,7 @@ function ElementFactory.Input(Box, Idx, Info)
         end)
     end
 
+    AttachTooltip(Holder, Api, Info)
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
     Library.Options[Idx] = Api
@@ -1726,6 +1845,7 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         return Api.Options
     end
 
+    AttachTooltip(Holder, Api, Info)
     Api:Refresh(Api.Values, true)
     Select.MouseButton1Click:Connect(OpenPopup)
     DisplayValue()
@@ -1879,6 +1999,11 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
         SafeCallback(Api.Changed, Api.Value)
     end)
 
+    if Info.Tooltip ~= nil or Info.DisabledTooltip ~= nil then
+        AttachTooltip(LabelApi.HasTooltip and KeyButton or Holder, Api, Info)
+    else
+        AttachTooltip(KeyButton, Api, Info)
+    end
     Display()
     Library.Options[Idx] = Api
 
@@ -2215,6 +2340,11 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
         Holder:Destroy()
     end
 
+    if Info.Tooltip ~= nil or Info.DisabledTooltip ~= nil then
+        AttachTooltip(LabelApi.HasTooltip and Swatch or Holder, Api, Info)
+    else
+        AttachTooltip(Swatch, Api, Info)
+    end
     Swatch.MouseButton1Click:Connect(OpenPopup)
     Library.Options[Idx] = Api
     return Api
@@ -2223,12 +2353,13 @@ end
 --// groupbox api \\--
 
 local function GroupboxAPI(Box)
-    function Box:AddLabel(TextValue, Wrapped)
+    function Box:AddLabel(TextValue, Wrapped, Tooltip)
         if typeof(TextValue) == "table" then
+            Tooltip = TextValue.Tooltip
             Wrapped = TextValue.DoesWrap == true or TextValue.Wrapped == true
             TextValue = TextValue.Text or TextValue.Name
         end
-        return ElementFactory.Label(Box, TextValue, Wrapped)
+        return ElementFactory.Label(Box, TextValue, Wrapped, Tooltip)
     end
 
     function Box:AddDivider()
@@ -2327,6 +2458,7 @@ local function GroupboxAPI(Box)
         function Api:Destroy()
             Holder:Destroy()
         end
+        AttachTooltip(Holder, Api, Info)
         Api.Holder.LayoutOrder = #Box.Elements + 1
         table.insert(Box.Elements, Api)
         return Api
@@ -4226,6 +4358,9 @@ end
 
 function Library:SetWindowVisible(Visible)
     Library.WindowVisible = Visible ~= false
+    if not Library.WindowVisible then
+        HideTooltip()
+    end
     local Window = Library.Window
     if Window and Window.MainFrame then
         Window.MainFrame.Visible = Library.WindowVisible

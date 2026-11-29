@@ -420,13 +420,15 @@ function Library:Notify(...)
 
     local Width = 260
     NotifyCount = NotifyCount + 1
-    local Card = New("Frame", {
+    local Card = New("TextButton", {
+        AutoButtonColor = false,
         BackgroundColor3 = S.MainColor,
         BorderSizePixel = 0,
         ClipsDescendants = true,
         LayoutOrder = NotifyCount,
         Size = UDim2.fromOffset(Width, 0),
         AutomaticSize = Enum.AutomaticSize.Y,
+        Text = "",
         Parent = NotifyStack,
     })
     Corner(Card, 4)

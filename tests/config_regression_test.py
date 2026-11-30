@@ -41,6 +41,23 @@ def test_library():
     return failures
 
 
+def test_button_api_declared_before_click():
+    failures = []
+    lib = source("Library.lua")
+    start = lib.index("function ElementFactory.Button(Box, Info)")
+    end = lib.index("function ElementFactory.Toggle(", start)
+    body = lib[start:end]
+
+    declaration = body.find("local Api")
+    click = body.find("Holder.MouseButton1Click:Connect(")
+    check(
+        "Button: local Api declared before MouseButton1Click",
+        declaration != -1 and click != -1 and declaration < click,
+        failures,
+    )
+    return failures
+
+
 def test_example_and_agents():
     failures = []
     for name in ("Example.lua", "AGENTS.md"):
@@ -70,7 +87,7 @@ def test_types_and_docs():
 
 def main():
     failures = []
-    for test in (test_library, test_example_and_agents, test_types_and_docs):
+    for test in (test_library, test_button_api_declared_before_click, test_example_and_agents, test_types_and_docs):
         failures.extend(test())
 
     if failures:

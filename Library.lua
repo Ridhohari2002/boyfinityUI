@@ -1001,6 +1001,8 @@ function ElementFactory.Button(Box, Info)
         TweenService:Create(Holder, Library.TweenInfo, { BackgroundColor3 = S.MainColor, BackgroundTransparency = 0 }):Play()
     end)
 
+    local Api
+
     Holder.MouseButton1Click:Connect(function()
         if Api.Disabled then
             return
@@ -1008,7 +1010,7 @@ function ElementFactory.Button(Box, Info)
         SafeCallback(Info.Func or Info.Callback)
     end)
 
-    local Api = {
+    Api = {
         Type = "Button",
         Holder = Holder,
         TextLabel = Label,

@@ -34,6 +34,8 @@ local Boyfinity = loadstring(game:HttpGet(
     "https://raw.githubusercontent.com/Ridhohari2002/boyfinityUI/main/init.lua"
 ))()
 
+Boyfinity:SetConfigFolder("boyfinityUI/MyMap") -- required: isolate configs and autoload per game/map
+
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
     Theme = "Boyfinity",
@@ -57,6 +59,8 @@ These are not style preferences. Breaking them changes behavior.
 9. **Keep the logic section intact.** If the script has a `-- Services`, `-- Functions`, `-- Logic` block, leave it byte-for-byte identical unless a UI value read must be renamed.
 10. **No feature creep.** Do not add new toggles, new features, or new notifications during migration.
 11. **Ship the required Settings tab.** Every build includes the Menu / Themes / Config tab from section 3, even when the old script had no settings page. This is the one exception to rule 10.
+12. **Isolate config per game/map.** Always call `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` before creating the Settings tab (or pass `ConfigFolder = "boyfinityUI/<MapName>"` in `CreateWindow`) so each game has its own saved configs and `autoload.txt`.
+13. **Require tooltips on every interactive element.** Every button, toggle, checkbox, slider, input, dropdown, keypicker, and colorpicker must include a concise `Tooltip` describing what it does.
 
 ---
 
@@ -68,6 +72,7 @@ These are not style preferences. Breaking them changes behavior.
 local Window = Boyfinity:CreateWindow({
     Title = "My Script",
     Subtitle = "My Map",
+    ConfigFolder = "boyfinityUI/MyMap", -- per-map config & autoload folder
     Icon = 120508213351603,   -- Roblox asset id, or a Lucide name
     Footer = "v2.0.0",
     Theme = "Boyfinity",       -- or false to skip
@@ -144,6 +149,8 @@ local Library = Boyfinity.Library      -- alias if old code calls Library:Notify
 ### Config
 
 ```lua
+Boyfinity:SetConfigFolder("boyfinityUI/MyMap") -- required per game/map; call before CreateWindow or Settings tab
+
 Boyfinity:SaveConfig("main")           -- returns ok, err
 Boyfinity:LoadConfig("main")
 Boyfinity:ListConfigs()
@@ -158,7 +165,7 @@ local data = Boyfinity.Library:GetConfig()
 Boyfinity.Library:ApplyConfig(data)
 ```
 
-With `writefile`: `boyfinityUI/<name>.json`, autoload name in `boyfinityUI/autoload.txt`. Without it: `getgenv().boyfinityUI_Configs` and `getgenv().boyfinityUI_Autoload`.
+With `writefile`: `<ConfigFolder>/<name>.json` (default `boyfinityUI/<name>.json`), autoload name in `<ConfigFolder>/autoload.txt`. Nested paths (e.g. `boyfinityUI/ChessDuels`) create parent folders automatically. Without `writefile`: `getgenv().boyfinityUI_Configs[ConfigFolder]` and `getgenv().boyfinityUI_Autoload[ConfigFolder]`.
 
 ### Dialogs
 
@@ -511,7 +518,8 @@ Rules for this block:
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
 - **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
 - **Config names are validated.** Empty and `"none"` are rejected with `Choose a config name first.` `SetAutoload` and `GetAutoload` also reject the `none` sentinel.
-- **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `boyfinityUI/autoload.txt`. `Overwrite autoload` saves the current values back to the stored name, so the user does not create a second config. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
+- **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `<ConfigFolder>/autoload.txt`. `Overwrite autoload` saves the current values back to the stored name, so the user does not create a second config. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
+- **Per-map config folder.** Always set `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` (or `ConfigFolder` in `CreateWindow`) before building the Settings tab so `ListConfigs()` and `autoload.txt` never collide across games.
 - **Watermark is an overlay, not a library feature.** The script creates it: `Library:SetWatermark("My Script")` or `Library:AddDraggableLabel(...)` plus `Library:RegisterWatermark(label)`. The Settings toggle only flips its visibility. If the script never creates one, the toggle does nothing and nothing appears.
 
 ---
@@ -829,6 +837,7 @@ end
 - [ ] The logic block diff is empty, or contains only UI value reads.
 - [ ] Script runs: window opens, tabs render, every element responds.
 - [ ] `Subtitle` renders under the title, `Icon` replaces the logo letter, `Font`/`FontSize` change every label.
+- [ ] `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` (or `ConfigFolder`) is set before the Settings tab, and every interactive element has a `Tooltip`.
 - [ ] Settings tab exists with the Menu, Themes, and Config groupboxes.
 - [ ] Keybind menu toggle, custom cursor, notification side, DPI, menu bind, watermark all work.
 - [ ] Save, load, delete, overwrite autoload, export, and import config all work.
@@ -851,6 +860,7 @@ Rules:
 - Keep every flag string, default value, and callback timing.
 - Use the mapping in AGENTS.md. If a mapping is missing, inspect Example.lua or Library.d.luau; do not guess.
 - Prefer the adapter shim (Path A) if the script is large. Otherwise rewrite only the UI block (Path B).
+- Set `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` before creating the window/Settings tab, and add `Tooltip` to every interactive element.
 - Add the required Settings tab from section 3 of AGENTS.md, unchanged except the watermark text.
 - After the migration, list every changed line outside the UI block and justify it. The expected answer is none.
 - Run the verification checklist in AGENTS.md and report each item.

@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
     Subtitle = "Example map",
+    ConfigFolder = "boyfinityUI/Example",
     Icon = 120508213351603,
     Footer = "boyfinityUI v" .. Boyfinity.Version,
     Theme = "Boyfinity",

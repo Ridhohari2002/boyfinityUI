@@ -663,6 +663,7 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
           <tbody>
             <tr><td><code>Title</code></td><td>string</td><td><code>"boyfinityUI"</code></td></tr>
             <tr><td><code>Subtitle</code></td><td>string</td><td><code>nil</code></td></tr>
+            <tr><td><code>ConfigFolder</code></td><td>string</td><td><code>"boyfinityUI"</code></td></tr>
             <tr><td><code>Icon</code></td><td>string or number</td><td><code>nil</code></td></tr>
             <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v2.0.0"</code></td></tr>
             <tr><td><code>Theme</code></td><td>string or false</td><td><code>"Boyfinity"</code></td></tr>
@@ -1630,7 +1631,9 @@ local shifted = Library:GetBetterColor(Color3.new(1, 0, 0), 0.1)</code></pre>
         <h1>Config</h1>
         <p class="lede">Built-in save, load, list, delete, export, and import. No addon file, no folder setup.</p>
 
-        <pre><code>Boyfinity:SaveConfig("main")
+        <pre><code>Boyfinity:SetConfigFolder("boyfinityUI/MyMap")   -- isolate configs & autoload per game
+
+Boyfinity:SaveConfig("main")
 Boyfinity:LoadConfig("main")
 Boyfinity:DeleteConfig("main")
 
@@ -1643,7 +1646,7 @@ Boyfinity:ClearAutoload()
 
 -- once, after every element exists
 Boyfinity:LoadAutoloadConfig()</code></pre>
-        <p>The Settings tab ships <strong>Save as autoload</strong> and <strong>Overwrite autoload</strong> buttons. The first saves the named config and records it; the second saves the current values back to the stored autoload name, so the user does not create a second config. Empty and <code>"none"</code> names are rejected with <code>Choose a config name first.</code> The name is stored in <code>boyfinityUI/autoload.txt</code>, or in <code>getgenv().boyfinityUI_Autoload</code> without file access. <code>SetAutoload</code> and <code>GetAutoload</code> also reject the <code>none</code> sentinel.</p>
+        <p>The Settings tab ships <strong>Save as autoload</strong> and <strong>Overwrite autoload</strong> buttons. The first saves the named config and records it; the second saves the current values back to the stored autoload name, so the user does not create a second config. Empty and <code>"none"</code> names are rejected with <code>Choose a config name first.</code> The name is stored in <code>&lt;ConfigFolder&gt;/autoload.txt</code> (default <code>boyfinityUI/autoload.txt</code>), or in <code>getgenv().boyfinityUI_Autoload</code> without file access. <code>SetAutoload</code> and <code>GetAutoload</code> also reject the <code>none</code> sentinel.</p>
 
         <h2>Export and import</h2>
         <pre><code>local blob = Boyfinity:ExportConfig()   -- JSON string
@@ -1654,7 +1657,7 @@ Boyfinity:ImportConfig(blob)            -- true, or false + reason</code></pre>
         <p>Every entry in <code>Boyfinity.Options</code> and <code>Boyfinity.Toggles</code>, keyed by the index you passed to the element. Colors are stored as RGB and restored as <code>Color3</code>. Multi-dropdowns keep their set shape.</p>
 
         <h2>Where it lives</h2>
-        <p>With <code>writefile</code> available, configs go to <code>boyfinityUI/&lt;name&gt;.json</code> and the autoload name to <code>boyfinityUI/autoload.txt</code>. Without file access they are kept in <code>getgenv().boyfinityUI_Configs</code> and <code>getgenv().boyfinityUI_Autoload</code> for the session.</p>
+        <p>With <code>writefile</code> available, configs go to <code>&lt;ConfigFolder&gt;/&lt;name&gt;.json</code> and the autoload name to <code>&lt;ConfigFolder&gt;/autoload.txt</code> (nested paths create parent folders automatically). Without file access they are kept per-folder in <code>getgenv().boyfinityUI_Configs</code> and <code>getgenv().boyfinityUI_Autoload</code> for the session.</p>
 
         <h2>Manual control</h2>
         <pre><code>local data = Boyfinity.Library:GetConfig()

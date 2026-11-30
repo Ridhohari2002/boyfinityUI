@@ -564,6 +564,10 @@ function Boyfinity:SetAutoload(Name)
     return Library:SetAutoload(Name)
 end
 
+function Boyfinity:SetConfigFolder(Folder)
+    return Library:SetConfigFolder(Folder)
+end
+
 function Boyfinity:GetAutoload()
     return Library:GetAutoload()
 end

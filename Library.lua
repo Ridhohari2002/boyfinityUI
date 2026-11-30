@@ -2749,6 +2749,9 @@ function Library:CreateWindow(Info)
 
     Library:SetFont(Info.Font)
     Library:SetFontSize(Info.FontSize)
+    if Info.ConfigFolder then
+        Library:SetConfigFolder(Info.ConfigFolder)
+    end
     Library.CornerRadius = Radius
     Library:SetNotifySide(Info.NotifySide or "Right")
     Library:SetCustomCursor(Info.ShowCustomCursor ~= false)
@@ -3937,15 +3940,42 @@ function Library:ApplyConfig(Data)
     return true
 end
 
-local function ConfigPath(Name)
-    return "boyfinityUI/" .. tostring(Name) .. ".json"
+function Library:SetConfigFolder(Folder)
+    Folder = tostring(Folder or "boyfinityUI"):match("^%s*(.-)%s*$")
+    if Folder == "" then
+        Folder = "boyfinityUI"
+    end
+    -- Normalize trailing and leading slashes
+    Folder = Folder:gsub("\\", "/"):gsub("^/+", ""):gsub("/+$", "")
+    if Folder == "" then
+        Folder = "boyfinityUI"
+    end
+    Library.ConfigFolder = Folder
+    return Library.ConfigFolder
 end
 
-local AutoloadPath = "boyfinityUI/autoload.txt"
+Library.ConfigFolder = "boyfinityUI"
+
+local function ConfigPath(Name)
+    return Library.ConfigFolder .. "/" .. tostring(Name) .. ".json"
+end
+
+local function AutoloadPath()
+    return Library.ConfigFolder .. "/autoload.txt"
+end
 
 local function EnsureConfigFolder()
-    if makefolder and isfolder and not isfolder("boyfinityUI") then
-        pcall(makefolder, "boyfinityUI")
+    if makefolder and isfolder then
+        local Parts = Library.ConfigFolder:split("/")
+        local Current = ""
+        for i, Part in Parts do
+            if Part ~= "" then
+                Current = (Current == "" and Part) or (Current .. "/" .. Part)
+                if not isfolder(Current) then
+                    pcall(makefolder, Current)
+                end
+            end
+        end
     end
 end
 
@@ -3968,7 +3998,8 @@ function Library:SaveConfig(Name)
     end
 
     getgenv().boyfinityUI_Configs = getgenv().boyfinityUI_Configs or {}
-    getgenv().boyfinityUI_Configs[Name] = Encoded
+    getgenv().boyfinityUI_Configs[Library.ConfigFolder] = getgenv().boyfinityUI_Configs[Library.ConfigFolder] or {}
+    getgenv().boyfinityUI_Configs[Library.ConfigFolder][Name] = Encoded
     return true
 end
 
@@ -3982,7 +4013,8 @@ function Library:LoadConfig(Name)
         end
         Encoded = readfile(ConfigPath(Name))
     else
-        local Configs = getgenv().boyfinityUI_Configs or {}
+        local AllConfigs = getgenv().boyfinityUI_Configs or {}
+        local Configs = AllConfigs[Library.ConfigFolder] or {}
         Encoded = Configs[Name]
     end
 
@@ -4033,17 +4065,18 @@ function Library:ListConfigs()
     local Out = {}
 
     if listfiles and isfolder then
-        if not isfolder("boyfinityUI") then
+        if not isfolder(Library.ConfigFolder) then
             return Out
         end
-        for _, Path in listfiles("boyfinityUI") do
+        for _, Path in listfiles(Library.ConfigFolder) do
             local Name = tostring(Path):match("([^/\\]+)%.json$")
             if Name then
                 table.insert(Out, Name)
             end
         end
     else
-        for Name in getgenv().boyfinityUI_Configs or {} do
+        local AllConfigs = getgenv().boyfinityUI_Configs or {}
+        for Name in AllConfigs[Library.ConfigFolder] or {} do
             table.insert(Out, Name)
         end
     end
@@ -4062,7 +4095,8 @@ function Library:DeleteConfig(Name)
         return Ok
     end
 
-    local Configs = getgenv().boyfinityUI_Configs
+    local AllConfigs = getgenv().boyfinityUI_Configs
+    local Configs = AllConfigs and AllConfigs[Library.ConfigFolder]
     if Configs then
         Configs[Name] = nil
         return true
@@ -4086,19 +4120,23 @@ function Library:SetAutoload(Name)
         return false
     end
 
-    getgenv().boyfinityUI_Autoload = Name
+    getgenv().boyfinityUI_Autoload = getgenv().boyfinityUI_Autoload or {}
+    if typeof(getgenv().boyfinityUI_Autoload) ~= "table" then
+        getgenv().boyfinityUI_Autoload = {}
+    end
+    getgenv().boyfinityUI_Autoload[Library.ConfigFolder] = Name
 
     if writefile then
         EnsureConfigFolder()
-        pcall(writefile, AutoloadPath, Name)
+        pcall(writefile, AutoloadPath(), Name)
     end
 
     return true
 end
 
 function Library:GetAutoload()
-    if readfile and isfile and isfile(AutoloadPath) then
-        local Ok, Content = pcall(readfile, AutoloadPath)
+    if readfile and isfile and isfile(AutoloadPath()) then
+        local Ok, Content = pcall(readfile, AutoloadPath())
         if Ok and Content then
             local Name = NormalizeConfigName(Content)
             if Name then
@@ -4107,13 +4145,21 @@ function Library:GetAutoload()
         end
     end
 
-    return NormalizeConfigName(getgenv().boyfinityUI_Autoload)
+    local Autoloads = getgenv().boyfinityUI_Autoload
+    if typeof(Autoloads) == "table" then
+        return NormalizeConfigName(Autoloads[Library.ConfigFolder])
+    end
+    return nil
 end
 
 function Library:ClearAutoload()
-    getgenv().boyfinityUI_Autoload = nil
-    if delfile and isfile and isfile(AutoloadPath) then
-        pcall(delfile, AutoloadPath)
+    if typeof(getgenv().boyfinityUI_Autoload) == "table" then
+        getgenv().boyfinityUI_Autoload[Library.ConfigFolder] = nil
+    else
+        getgenv().boyfinityUI_Autoload = nil
+    end
+    if delfile and isfile and isfile(AutoloadPath()) then
+        pcall(delfile, AutoloadPath())
     end
     return true
 end

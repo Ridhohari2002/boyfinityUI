@@ -1129,6 +1129,19 @@ Box:AddDropdown("Team", {
     Callback = function(state) print(state) end,
 })</code></pre>
 
+        <h2>Combined key row</h2>
+        <p>Use <code>AddKeyToggle</code> for <code>[Name] [Keybind Picker] [Toggle]</code> on one row. It saves the key and enabled state as separate options. Key presses fire only while the toggle is on.</p>
+        <pre><code>local Aim = Box:AddKeyToggle("AimKey", "AimEnabled", {
+    Text = "Aimbot",
+    Default = "K",
+    ToggleDefault = false,
+    Mode = "Toggle",
+    Tooltip = "Activates aimbot.",
+    ToggleTooltip = "Enables or disables aimbot.",
+})</code></pre>
+
+        <p>The listener reads <code>Boyfinity.Options.AimKey.Value</code> on every press. Changing the key to <code>O</code> and saving a config or autoload makes <code>O</code> work immediately.</p>
+
         <h2>Modes</h2>
         <table>
           <thead><tr><th>Mode</th><th>Behavior</th></tr></thead>

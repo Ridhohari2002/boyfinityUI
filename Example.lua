@@ -45,12 +45,6 @@ local SettingsTab = Window:AddTab("Settings", "settings")
 -- Combat
 local Aimbot = CombatTab:AddLeftGroupbox("Aimbot", "crosshair")
 
-Aimbot:AddToggle("AimbotEnabled", {
-    Text = "Enable aimbot",
-    Default = false,
-    Tooltip = "Locks aim onto valid targets inside your FOV.",
-})
-
 Aimbot:AddSlider("AimbotFOV", {
     Text = "FOV",
     Default = 80,
@@ -67,10 +61,13 @@ Aimbot:AddDropdown("AimbotBone", {
     Tooltip = "Body part targeted by aimbot.",
 })
 
-Aimbot:AddLabel("Aim key"):AddKeyPicker("AimbotKey", {
+Aimbot:AddKeyToggle("AimbotKey", "AimbotEnabled", {
+    Text = "Aimbot",
     Default = "MB2",
+    ToggleDefault = false,
     Mode = "Hold",
     Tooltip = "Key used to activate aimbot.",
+    ToggleTooltip = "Enables or disables aimbot.",
 })
 
 local Trigger = CombatTab:AddRightGroupbox("Triggerbot", "mouse-pointer-click")

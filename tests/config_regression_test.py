@@ -58,6 +58,33 @@ def test_button_api_declared_before_click():
     return failures
 
 
+def test_key_toggle_row():
+    failures = []
+    lib = source("Library.lua")
+
+    check("Library exposes AddKeyToggle", "function Box:AddKeyToggle(" in lib, failures)
+    check("KeyToggle factory exists", "function ElementFactory.KeyToggle(" in lib, failures)
+
+    start = lib.index("--// key state")
+    end = lib.index("--// element factories", start)
+    key_state = lib[start:end]
+    check("listener reads live key value", "Option.Value == Name" in key_state, failures)
+    check("listener ignores default key", "Option.Default == Name" not in key_state and "Info.Default" not in key_state, failures)
+    check("key toggle respects enabled state", "Option.EnabledOption.Value" in key_state, failures)
+
+    factory_start = lib.index("function ElementFactory.KeyToggle(")
+    factory_end = lib.index("function ElementFactory.ColorPicker(", factory_start)
+    factory = lib[factory_start:factory_end]
+    check("key toggle switch is clickable", 'local Switch = New("TextButton"' in factory, failures)
+    check("key toggle switch owns click handler", "Switch.MouseButton1Click:Connect(" in factory, failures)
+
+    example = source("Example.lua")
+    check("Example uses combined key toggle", 'Aimbot:AddKeyToggle("AimbotKey", "AimbotEnabled", {' in example, failures)
+    check("Example removes separate aim key row", 'Aimbot:AddLabel("Aim key"):AddKeyPicker(' not in example, failures)
+    check("Example removes separate enable toggle row", 'Aimbot:AddToggle("AimbotEnabled"' not in example, failures)
+    return failures
+
+
 def test_example_and_agents():
     failures = []
     for name in ("Example.lua", "AGENTS.md"):
@@ -82,12 +109,15 @@ def test_types_and_docs():
     docs = source("docs/index.html")
     check("docs: dropdown feedback", "<h2>Dropdown feedback</h2>" in docs, failures)
     check("docs: unified storage", "and <code>delfile</code> all exist" in docs, failures)
+    check("types: key toggle declared", "AddKeyToggle: (self: Groupbox" in types, failures)
+    check("docs: key toggle documented", "AddKeyToggle" in docs, failures)
+    check("agents: key toggle documented", "AddKeyToggle" in source("AGENTS.md"), failures)
     return failures
 
 
 def main():
     failures = []
-    for test in (test_library, test_button_api_declared_before_click, test_example_and_agents, test_types_and_docs):
+    for test in (test_library, test_button_api_declared_before_click, test_key_toggle_row, test_example_and_agents, test_types_and_docs):
         failures.extend(test())
 
     if failures:

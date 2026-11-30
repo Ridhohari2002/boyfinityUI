@@ -32,6 +32,16 @@ export type KeyPicker = Option & {
 	SetMode: (self: KeyPicker, mode: string) -> (),
 }
 
+export type KeyToggle = Option & {
+	Key: KeyPicker,
+	Toggle: Option,
+	Enabled: boolean,
+	GetState: (self: KeyToggle) -> boolean,
+	SetMode: (self: KeyToggle, mode: string) -> (),
+	SetEnabled: (self: KeyToggle, enabled: boolean, silent: boolean?) -> (),
+	GetEnabled: (self: KeyToggle) -> boolean,
+}
+
 export type ColorPicker = Option & {
 	Transparency: number,
 	SetValueRGB: (self: ColorPicker, r: number, g: number, b: number) -> (),
@@ -65,6 +75,7 @@ export type Groupbox = {
 	AddInput: (self: Groupbox, index: string, info: { [string]: any }) -> Option,
 	AddDropdown: (self: Groupbox, index: string, info: { [string]: any }) -> Option,
 	AddKeyPicker: (self: Groupbox, index: string, info: { [string]: any }) -> KeyPicker,
+	AddKeyToggle: (self: Groupbox, keyIndex: string, toggleIndex: string | { [string]: any }, info: { [string]: any }?) -> KeyToggle,
 	AddColorPicker: (self: Groupbox, index: string, info: { [string]: any }) -> ColorPicker,
 	AddImage: (self: Groupbox, index: string, info: { [string]: any }) -> any,
 	SetVisible: (self: Groupbox, visible: boolean) -> (),

@@ -118,6 +118,14 @@ Box:AddDropdown("Hitbox", { Text = "Hitbox", Values = { "Head", "Chest" }, Defau
 Box:AddDropdown("Flags", { Text = "Flags", Values = { "A", "B" }, Multi = true, Tooltip = "Active flags" })
 
 Box:AddLabel("Key", false, "Keybind tooltip"):AddKeyPicker("AimKey", { Default = "MB2", Mode = "Hold", Tooltip = "Activation key" })
+Box:AddKeyToggle("AimKey", "AimEnabled", {
+    Text = "Aimbot",
+    Default = "MB2",
+    ToggleDefault = false,
+    Mode = "Hold",
+    Tooltip = "Activation key",
+    ToggleTooltip = "Enables or disables aimbot.",
+})
 Box:AddLabel("Color", false, "Color tooltip"):AddColorPicker("Accent", { Default = Color3.fromRGB(139, 92, 246), Tooltip = "Color picker" })
 ```
 
@@ -133,6 +141,12 @@ Boyfinity.Options.FOV:OnChanged(function(value) end)
 Boyfinity.Toggles.Enabled:OnChanged(function() end)
 Boyfinity.Options.FOV:SetValue(120)
 Boyfinity.Options.AimKey:GetState()    -- true while held (Hold mode)
+Boyfinity.Toggles.AimEnabled.Value     -- combined KeyToggle enabled state
+
+local Aim = Box:AddKeyToggle("AimKey", "AimEnabled", { Text = "Aimbot", Default = "MB2" })
+Aim:GetState()                         -- live key state
+Aim:GetEnabled()                       -- master toggle state
+Aim:SetEnabled(true)                   -- silent false; fires toggle callbacks
 ```
 
 ### Notifications, unload, theme
@@ -818,6 +832,10 @@ end
 **Profile card is opt-in per window.** `Window.ProfileBar` is always present after `CreateWindow`; call `Profile:SetUser` to fill it. Leaving it alone shows the local player's display name and membership tier.
 
 **Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime.
+
+**Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. Key presses only fire while the toggle is on. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
+
+**Migration keybind rows.** Replace a separate master toggle plus `AddLabel(...):AddKeyPicker(...)` with `AddKeyToggle` when the UI needs one row. Keep the old flag strings as `keyIndex` and `toggleIndex`.
 
 **Notifications.** Old `Content` becomes `Description`.
 

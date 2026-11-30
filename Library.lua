@@ -841,7 +841,7 @@ UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     end
 
     for _, Option in Library.Options do
-        if Option.Type == "KeyPicker" and Option.Value == Name and not Option.Disabled then
+        if Option.Type == "KeyPicker" and Option.Value == Name and not Option.Disabled and (Option.EnabledOption == nil or Option.EnabledOption.Value == true) then
             if Option.Mode == "Hold" then
                 Option.Held = true
                 SafeCallback(Option.Callback, true)
@@ -2037,6 +2037,202 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
     return Api
 end
 
+function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
+    ToggleIdx = ToggleIdx or (tostring(KeyIdx) .. "Enabled")
+    Info = Info or {}
+
+    local Label = ElementFactory.Label(Box, Info.Text or tostring(KeyIdx), false)
+    local KeyApi = ElementFactory.KeyPicker(Box, Label, KeyIdx, Info)
+    local Api
+
+    KeyApi.KeyButton.Position = UDim2.new(1, -42, 0.5, 0)
+    KeyApi.KeyButton.Size = UDim2.fromOffset(48, 22)
+    KeyApi.TextLabel.Size = UDim2.new(1, -102, 1, 0)
+
+    local KeySetValue = KeyApi.SetValue
+    function KeyApi:SetValue(Value, Silent)
+        KeySetValue(self, Value, Silent)
+        if Api then
+            Api.Value = self.Value
+            Api.Default = self.Default
+        end
+    end
+
+    local KeySetMode = KeyApi.SetMode
+    function KeyApi:SetMode(Mode)
+        KeySetMode(self, Mode)
+        if Api then
+            Api.Mode = self.Mode
+        end
+    end
+
+    local ToggleApi
+
+    local Switch = New("TextButton", {
+        AutoButtonColor = false,
+        AnchorPoint = Vector2.new(1, 0.5),
+        BackgroundColor3 = S.OutlineColor,
+        Position = UDim2.new(1, -4, 0.5, 0),
+        Size = UDim2.fromOffset(30, 16),
+        Text = "",
+        Parent = KeyApi.Holder,
+    })
+    Pill(Switch)
+    Bind(Switch, {
+        BackgroundColor3 = function()
+            return ToggleApi and ToggleApi.Value and Library.Scheme.AccentColor or Library.Scheme.OutlineColor
+        end,
+    })
+
+    local Knob = New("Frame", {
+        BackgroundColor3 = Color3.fromRGB(213, 213, 226),
+        Size = UDim2.fromOffset(12, 12),
+        Position = UDim2.fromOffset(2, 2),
+        Parent = Switch,
+    })
+    Pill(Knob)
+
+    ToggleApi = {
+        Type = "Toggle",
+        Holder = Switch,
+        TextLabel = KeyApi.TextLabel,
+        Switch = Switch,
+        Knob = Knob,
+        Value = Info.ToggleDefault == true,
+        Default = Info.ToggleDefault == true,
+        Callback = Info.ToggleCallback or Info.EnabledCallback,
+        Changed = Info.ToggleChanged,
+        Disabled = Info.ToggleDisabled == true or Info.Disabled == true,
+        FilterText = KeyApi.FilterText,
+        UserVisible = Info.ToggleVisible ~= false,
+    }
+
+    function ToggleApi:Display()
+        local On = ToggleApi.Value == true
+        local Color = if On then S.AccentColor else S.OutlineColor
+        TweenService:Create(Switch, Library.TweenInfo, { BackgroundColor3 = Color }):Play()
+        TweenService:Create(Knob, Library.TweenInfo, {
+            Position = UDim2.fromOffset(if On then 16 else 2, 2),
+            BackgroundColor3 = if On then Color3.new(1, 1, 1) else Color3.fromRGB(213, 213, 226),
+        }):Play()
+        KeyApi.TextLabel.TextColor3 = if On then S.FontColor else Color3.fromRGB(200, 200, 212)
+    end
+
+    local ToggleSetValue = ToggleApi.SetValue
+    function ToggleApi:SetValue(Value, Silent)
+        ToggleSetValue(self, Value, Silent)
+        if Api then
+            Api.Enabled = self.Value
+        end
+    end
+
+    function ToggleApi:OnChanged(Func)
+        ToggleApi.Changed = Func
+    end
+
+    function ToggleApi:SetDisabled(Disabled)
+        ToggleApi.Disabled = Disabled == true
+        Switch.Active = not ToggleApi.Disabled
+    end
+
+    function ToggleApi:SetVisible(Visible)
+        ToggleApi.UserVisible = Visible ~= false
+        Switch.Visible = ToggleApi.UserVisible
+    end
+
+    function ToggleApi:Destroy()
+        Switch:Destroy()
+    end
+
+    Switch.MouseButton1Click:Connect(function()
+        if ToggleApi.Disabled then
+            return
+        end
+        ToggleApi:SetValue(not ToggleApi.Value)
+    end)
+
+    Api = {
+        Type = "KeyToggle",
+        Holder = KeyApi.Holder,
+        TextLabel = KeyApi.TextLabel,
+        KeyButton = KeyApi.KeyButton,
+        Switch = Switch,
+        Knob = Knob,
+        Key = KeyApi,
+        Toggle = ToggleApi,
+        KeyApi = KeyApi,
+        ToggleApi = ToggleApi,
+        Value = KeyApi.Value,
+        Default = KeyApi.Default,
+        Mode = KeyApi.Mode,
+        Enabled = ToggleApi.Value,
+        Disabled = false,
+        FilterText = KeyApi.FilterText,
+        UserVisible = true,
+    }
+
+    KeyApi.EnabledOption = ToggleApi
+
+    function Api:SetValue(Value, Silent)
+        KeyApi:SetValue(Value, Silent)
+    end
+
+    function Api:GetValue()
+        return KeyApi:GetValue()
+    end
+
+    function Api:GetState()
+        return KeyApi:GetState()
+    end
+
+    function Api:OnChanged(Func)
+        KeyApi:OnChanged(Func)
+    end
+
+    function Api:SetMode(Mode)
+        KeyApi:SetMode(Mode)
+    end
+
+    function Api:SetEnabled(Value, Silent)
+        ToggleApi:SetValue(Value, Silent)
+    end
+
+    function Api:GetEnabled()
+        return ToggleApi:GetValue()
+    end
+
+    function Api:SetDisabled(Disabled)
+        Api.Disabled = Disabled == true
+        KeyApi:SetDisabled(Api.Disabled)
+        ToggleApi:SetDisabled(Api.Disabled)
+    end
+
+    function Api:SetVisible(Visible)
+        Api.UserVisible = Visible ~= false
+        KeyApi:SetVisible(Api.UserVisible)
+        ToggleApi:SetVisible(Api.UserVisible)
+    end
+
+    function Api:SetText(NewText)
+        KeyApi.TextLabel.Text = tostring(NewText or "")
+        Api.FilterText = KeyApi.TextLabel.Text
+        ToggleApi.FilterText = Api.FilterText
+    end
+
+    function Api:Destroy()
+        KeyApi:Destroy()
+    end
+
+    AttachTooltip(KeyApi.Holder, Api, {
+        Tooltip = Info.ToggleTooltip or Info.Tooltip,
+        DisabledTooltip = Info.ToggleDisabledTooltip or Info.DisabledTooltip,
+    })
+
+    ToggleApi:Display()
+    Library.Toggles[ToggleIdx] = ToggleApi
+    return Api
+end
+
 function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
     local Holder = LabelApi.Holder
     for _, Child in Holder:GetChildren() do
@@ -2419,6 +2615,15 @@ local function GroupboxAPI(Box)
         Info = Info or {}
         local Label = ElementFactory.Label(Box, Info.Text or Info.Text or tostring(Idx), false)
         return ElementFactory.KeyPicker(Box, Label, Idx, Info)
+    end
+
+    function Box:AddKeyToggle(KeyIdx, ToggleIdx, Info)
+        if typeof(ToggleIdx) == "table" then
+            Info, ToggleIdx = ToggleIdx, nil
+        end
+        Info = Info or {}
+        ToggleIdx = ToggleIdx or (tostring(KeyIdx) .. "Enabled")
+        return ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
     end
 
     function Box:AddColorPicker(Idx, Info)

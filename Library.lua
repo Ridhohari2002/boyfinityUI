@@ -3955,6 +3955,40 @@ function Library:SetConfigFolder(Folder)
 end
 
 Library.ConfigFolder = "boyfinityUI"
+Library.LastConfigError = nil
+
+local function UseFileStorage()
+    return writefile ~= nil and readfile ~= nil and isfile ~= nil and isfolder ~= nil and listfiles ~= nil and makefolder ~= nil and delfile ~= nil
+end
+
+local function ConfigStore()
+    if not getgenv then
+        return nil
+    end
+    local All = getgenv().boyfinityUI_Configs
+    if typeof(All) ~= "table" then
+        All = {}
+        getgenv().boyfinityUI_Configs = All
+    end
+    local Store = All[Library.ConfigFolder]
+    if typeof(Store) ~= "table" then
+        Store = {}
+        All[Library.ConfigFolder] = Store
+    end
+    return Store
+end
+
+local function AutoloadStore()
+    if not getgenv then
+        return nil
+    end
+    local All = getgenv().boyfinityUI_Autoload
+    if typeof(All) ~= "table" then
+        All = {}
+        getgenv().boyfinityUI_Autoload = All
+    end
+    return All
+end
 
 local function ConfigPath(Name)
     return Library.ConfigFolder .. "/" .. tostring(Name) .. ".json"
@@ -3965,10 +3999,10 @@ local function AutoloadPath()
 end
 
 local function EnsureConfigFolder()
-    if makefolder and isfolder then
+    if UseFileStorage() then
         local Parts = Library.ConfigFolder:split("/")
         local Current = ""
-        for i, Part in Parts do
+        for _, Part in Parts do
             if Part ~= "" then
                 Current = (Current == "" and Part) or (Current .. "/" .. Part)
                 if not isfolder(Current) then
@@ -3979,53 +4013,73 @@ local function EnsureConfigFolder()
     end
 end
 
+local RefreshConfigLists
+
 function Library:SaveConfig(Name)
     Name = Name or "default"
+    Library.LastConfigError = nil
+
     local Ok, Encoded = pcall(function()
         return HttpService:JSONEncode(Library:GetConfig())
     end)
     if not Ok then
+        Library.LastConfigError = tostring(Encoded)
         return false, Encoded
     end
 
-    if writefile then
+    if UseFileStorage() then
         EnsureConfigFolder()
         local Success, Err = pcall(writefile, ConfigPath(Name), Encoded)
-        if Success then
-            return true
+        if not Success then
+            Library.LastConfigError = tostring(Err)
+            return false, Err
         end
-        return false, Err
+        RefreshConfigLists(Name)
+        return true
     end
 
-    getgenv().boyfinityUI_Configs = getgenv().boyfinityUI_Configs or {}
-    getgenv().boyfinityUI_Configs[Library.ConfigFolder] = getgenv().boyfinityUI_Configs[Library.ConfigFolder] or {}
-    getgenv().boyfinityUI_Configs[Library.ConfigFolder][Name] = Encoded
+    local Store = ConfigStore()
+    if not Store then
+        Library.LastConfigError = "no config storage available"
+        return false, Library.LastConfigError
+    end
+
+    Store[Name] = Encoded
+    RefreshConfigLists(Name)
     return true
 end
 
 function Library:LoadConfig(Name)
     Name = Name or "default"
+    Library.LastConfigError = nil
 
     local Encoded
-    if readfile and isfile then
+    if UseFileStorage() then
         if not isfile(ConfigPath(Name)) then
-            return false, "config not found"
+            Library.LastConfigError = "config not found"
+            return false, Library.LastConfigError
         end
-        Encoded = readfile(ConfigPath(Name))
+        local ReadOk, Content = pcall(readfile, ConfigPath(Name))
+        if not ReadOk then
+            Library.LastConfigError = tostring(Content)
+            return false, Content
+        end
+        Encoded = Content
     else
-        local AllConfigs = getgenv().boyfinityUI_Configs or {}
-        local Configs = AllConfigs[Library.ConfigFolder] or {}
-        Encoded = Configs[Name]
+        local Store = ConfigStore()
+        Encoded = Store and Store[Name] or nil
     end
 
     if not Encoded then
-        return false, "config not found"
+        Library.LastConfigError = "config not found"
+        return false, Library.LastConfigError
     end
 
     local Ok, Data = pcall(function()
         return HttpService:JSONDecode(Encoded)
     end)
     if not Ok then
+        Library.LastConfigError = tostring(Data)
         return false, Data
     end
 
@@ -4043,19 +4097,23 @@ function Library:ExportConfig()
 end
 
 function Library:ImportConfig(Encoded)
+    Library.LastConfigError = nil
     if typeof(Encoded) ~= "string" or Encoded == "" then
-        return false, "empty string"
+        Library.LastConfigError = "empty string"
+        return false, Library.LastConfigError
     end
 
     local Ok, Data = pcall(function()
         return HttpService:JSONDecode(Encoded)
     end)
     if not Ok then
-        return false, "invalid json"
+        Library.LastConfigError = "invalid json"
+        return false, Library.LastConfigError
     end
 
     if typeof(Data) ~= "table" then
-        return false, "invalid payload"
+        Library.LastConfigError = "invalid payload"
+        return false, Library.LastConfigError
     end
 
     return Library:ApplyConfig(Data)
@@ -4064,7 +4122,7 @@ end
 function Library:ListConfigs()
     local Out = {}
 
-    if listfiles and isfolder then
+    if UseFileStorage() then
         if not isfolder(Library.ConfigFolder) then
             return Out
         end
@@ -4075,8 +4133,8 @@ function Library:ListConfigs()
             end
         end
     else
-        local AllConfigs = getgenv().boyfinityUI_Configs or {}
-        for Name in AllConfigs[Library.ConfigFolder] or {} do
+        local Store = ConfigStore()
+        for Name in Store or {} do
             table.insert(Out, Name)
         end
     end
@@ -4085,24 +4143,45 @@ function Library:ListConfigs()
     return Out
 end
 
+RefreshConfigLists = function(Selected)
+    for Idx, Option in Library.Options do
+        if Idx == "ConfigList" and typeof(Option.Refresh) == "function" then
+            pcall(function()
+                Option:Refresh(Library:ListConfigs(), true)
+                if Selected ~= nil and typeof(Option.SetValue) == "function" then
+                    Option:SetValue(Selected, true)
+                end
+            end)
+        end
+    end
+end
+
 function Library:DeleteConfig(Name)
     if not Name then
-        return false
+        Library.LastConfigError = "invalid config name"
+        return false, Library.LastConfigError
     end
+    Library.LastConfigError = nil
 
-    if delfile then
-        local Ok = pcall(delfile, ConfigPath(Name))
-        return Ok
-    end
-
-    local AllConfigs = getgenv().boyfinityUI_Configs
-    local Configs = AllConfigs and AllConfigs[Library.ConfigFolder]
-    if Configs then
-        Configs[Name] = nil
+    if UseFileStorage() then
+        local Ok, Err = pcall(delfile, ConfigPath(Name))
+        if not Ok then
+            Library.LastConfigError = tostring(Err)
+            return false, Err
+        end
+        RefreshConfigLists()
         return true
     end
 
-    return false
+    local Store = ConfigStore()
+    if not Store or Store[Name] == nil then
+        Library.LastConfigError = "config not found"
+        return false, Library.LastConfigError
+    end
+
+    Store[Name] = nil
+    RefreshConfigLists()
+    return true
 end
 
 local function NormalizeConfigName(Name)
@@ -4115,27 +4194,32 @@ end
 
 function Library:SetAutoload(Name)
     Name = NormalizeConfigName(Name)
+    Library.LastConfigError = nil
 
     if not Name then
-        return false
+        Library.LastConfigError = "invalid config name"
+        return false, Library.LastConfigError
     end
 
-    getgenv().boyfinityUI_Autoload = getgenv().boyfinityUI_Autoload or {}
-    if typeof(getgenv().boyfinityUI_Autoload) ~= "table" then
-        getgenv().boyfinityUI_Autoload = {}
+    local Store = AutoloadStore()
+    if Store then
+        Store[Library.ConfigFolder] = Name
     end
-    getgenv().boyfinityUI_Autoload[Library.ConfigFolder] = Name
 
-    if writefile then
+    if UseFileStorage() then
         EnsureConfigFolder()
-        pcall(writefile, AutoloadPath(), Name)
+        local Ok, Err = pcall(writefile, AutoloadPath(), Name)
+        if not Ok then
+            Library.LastConfigError = tostring(Err)
+            return false, Err
+        end
     end
 
     return true
 end
 
 function Library:GetAutoload()
-    if readfile and isfile and isfile(AutoloadPath()) then
+    if UseFileStorage() and isfile(AutoloadPath()) then
         local Ok, Content = pcall(readfile, AutoloadPath())
         if Ok and Content then
             local Name = NormalizeConfigName(Content)
@@ -4145,20 +4229,22 @@ function Library:GetAutoload()
         end
     end
 
-    local Autoloads = getgenv().boyfinityUI_Autoload
-    if typeof(Autoloads) == "table" then
-        return NormalizeConfigName(Autoloads[Library.ConfigFolder])
+    local Store = AutoloadStore()
+    if Store then
+        return NormalizeConfigName(Store[Library.ConfigFolder])
     end
     return nil
 end
 
 function Library:ClearAutoload()
-    if typeof(getgenv().boyfinityUI_Autoload) == "table" then
-        getgenv().boyfinityUI_Autoload[Library.ConfigFolder] = nil
-    else
-        getgenv().boyfinityUI_Autoload = nil
+    Library.LastConfigError = nil
+
+    local Store = AutoloadStore()
+    if Store then
+        Store[Library.ConfigFolder] = nil
     end
-    if delfile and isfile and isfile(AutoloadPath()) then
+
+    if UseFileStorage() and isfile(AutoloadPath()) then
         pcall(delfile, AutoloadPath())
     end
     return true

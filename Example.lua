@@ -255,9 +255,8 @@ ConfigBox:AddButton({
             ConfigNotify("Choose a config name first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and "Saved." or "Save failed.")
+        local Ok, Err = Boyfinity:SaveConfig(Name)
+        ConfigNotify(Ok and ("Saved: " .. Name) or ("Save failed: " .. tostring(Err)))
     end,
 })
 
@@ -270,12 +269,13 @@ ConfigBox:AddButton({
             ConfigNotify("Choose a config name first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
+        local Ok, Err = Boyfinity:SaveConfig(Name)
         if Ok then
-            Boyfinity:SetAutoload(Name)
+            local Set = Boyfinity:SetAutoload(Name)
+            ConfigNotify(Set and ("Autoload set: " .. Name) or ("Autoload failed: " .. tostring(Boyfinity.Library.LastConfigError)))
+        else
+            ConfigNotify("Save failed: " .. tostring(Err))
         end
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and ("Autoload set: " .. Name) or "Save failed.")
     end,
 })
 
@@ -288,12 +288,13 @@ ConfigBox:AddButton({
             ConfigNotify("No autoload config. Save one first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
+        local Ok, Err = Boyfinity:SaveConfig(Name)
         if Ok then
-            Boyfinity:SetAutoload(Name)
+            local Set = Boyfinity:SetAutoload(Name)
+            ConfigNotify(Set and ("Autoload overwritten: " .. Name) or ("Autoload failed: " .. tostring(Boyfinity.Library.LastConfigError)))
+        else
+            ConfigNotify("Save failed: " .. tostring(Err))
         end
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and ("Autoload overwritten: " .. Name) or "Save failed.")
     end,
 })
 
@@ -301,10 +302,10 @@ ConfigBox:AddButton({
     Text = "Load config",
     Tooltip = "Loads the config specified in Config name.",
     Func = function()
-        local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
+        local Ok, Err = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
         Boyfinity:Notify({
             Title = "Config",
-            Description = Ok and "Loaded." or "Load failed.",
+            Description = Ok and "Loaded." or ("Load failed: " .. tostring(Err)),
             Time = 3,
         })
     end,
@@ -314,11 +315,10 @@ ConfigBox:AddButton({
     Text = "Delete config",
     Tooltip = "Deletes the config specified in Config name.",
     Func = function()
-        local Ok = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
+        local Ok, Err = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
         Boyfinity:Notify({
             Title = "Config",
-            Description = Ok and "Deleted." or "Delete failed.",
+            Description = Ok and "Deleted." or ("Delete failed: " .. tostring(Err)),
             Time = 3,
         })
     end,
@@ -356,10 +356,10 @@ ConfigBox:AddButton({
         if Data == "" and getclipboard then
             Data = getclipboard()
         end
-        local Ok = Boyfinity:ImportConfig(Data)
+        local Ok, Err = Boyfinity:ImportConfig(Data)
         Boyfinity:Notify({
             Title = "Config",
-            Description = Ok and "Imported." or "Invalid config.",
+            Description = Ok and "Imported." or ("Import failed: " .. tostring(Err)),
             Time = 3,
         })
     end,

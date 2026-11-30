@@ -1653,11 +1653,14 @@ Boyfinity:LoadAutoloadConfig()</code></pre>
 Boyfinity:ImportConfig(blob)            -- true, or false + reason</code></pre>
         <p>Use this for clipboard transfer between accounts or for sharing a setup. The payload is the same JSON written to disk.</p>
 
+        <h2>Dropdown feedback</h2>
+        <p><code>SaveConfig</code> and <code>DeleteConfig</code> rebuild every <code>ConfigList</code> dropdown automatically and select the newly saved name. A failed operation returns <code>false, reason</code> and stores the reason in <code>Boyfinity.Library.LastConfigError</code>.</p>
+
         <h2>What gets saved</h2>
         <p>Every entry in <code>Boyfinity.Options</code> and <code>Boyfinity.Toggles</code>, keyed by the index you passed to the element. Colors are stored as RGB and restored as <code>Color3</code>. Multi-dropdowns keep their set shape.</p>
 
         <h2>Where it lives</h2>
-        <p>With <code>writefile</code> available, configs go to <code>&lt;ConfigFolder&gt;/&lt;name&gt;.json</code> and the autoload name to <code>&lt;ConfigFolder&gt;/autoload.txt</code> (nested paths create parent folders automatically). Without file access they are kept per-folder in <code>getgenv().boyfinityUI_Configs</code> and <code>getgenv().boyfinityUI_Autoload</code> for the session.</p>
+        <p>When <code>writefile</code>, <code>readfile</code>, <code>isfile</code>, <code>isfolder</code>, <code>listfiles</code>, <code>makefolder</code>, and <code>delfile</code> all exist, configs go to <code>&lt;ConfigFolder&gt;/&lt;name&gt;.json</code> and the autoload name to <code>&lt;ConfigFolder&gt;/autoload.txt</code> (nested paths create parent folders automatically). With any missing file API, every operation uses <code>getgenv().boyfinityUI_Configs</code> and <code>getgenv().boyfinityUI_Autoload</code> per folder for the session.</p>
 
         <h2>Manual control</h2>
         <pre><code>local data = Boyfinity.Library:GetConfig()

@@ -410,9 +410,8 @@ ConfigBox:AddButton({
             ConfigNotify("Choose a config name first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and "Saved." or "Save failed.")
+        local Ok, Err = Boyfinity:SaveConfig(Name)
+        ConfigNotify(Ok and ("Saved: " .. Name) or ("Save failed: " .. tostring(Err)))
     end,
 })
 
@@ -425,12 +424,13 @@ ConfigBox:AddButton({
             ConfigNotify("Choose a config name first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
+        local Ok, Err = Boyfinity:SaveConfig(Name)
         if Ok then
-            Boyfinity:SetAutoload(Name)
+            local Set = Boyfinity:SetAutoload(Name)
+            ConfigNotify(Set and ("Autoload set: " .. Name) or ("Autoload failed: " .. tostring(Boyfinity.Library.LastConfigError)))
+        else
+            ConfigNotify("Save failed: " .. tostring(Err))
         end
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and ("Autoload set: " .. Name) or "Save failed.")
     end,
 })
 
@@ -443,12 +443,13 @@ ConfigBox:AddButton({
             ConfigNotify("No autoload config. Save one first.")
             return
         end
-        local Ok = Boyfinity:SaveConfig(Name)
+        local Ok, Err = Boyfinity:SaveConfig(Name)
         if Ok then
-            Boyfinity:SetAutoload(Name)
+            local Set = Boyfinity:SetAutoload(Name)
+            ConfigNotify(Set and ("Autoload overwritten: " .. Name) or ("Autoload failed: " .. tostring(Boyfinity.Library.LastConfigError)))
+        else
+            ConfigNotify("Save failed: " .. tostring(Err))
         end
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        ConfigNotify(Ok and ("Autoload overwritten: " .. Name) or "Save failed.")
     end,
 })
 
@@ -456,8 +457,8 @@ ConfigBox:AddButton({
     Text = "Load config",
     Tooltip = "Loads the config specified in Config name.",
     Func = function()
-        local Ok = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
-        Boyfinity:Notify({ Title = "Config", Description = Ok and "Loaded." or "Load failed.", Time = 3 })
+        local Ok, Err = Boyfinity:LoadConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Loaded." or ("Load failed: " .. tostring(Err)), Time = 3 })
     end,
 })
 
@@ -465,9 +466,8 @@ ConfigBox:AddButton({
     Text = "Delete config",
     Tooltip = "Deletes the config specified in Config name.",
     Func = function()
-        local Ok = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
-        Boyfinity.Options.ConfigList:Refresh(Boyfinity:ListConfigs(), true)
-        Boyfinity:Notify({ Title = "Config", Description = Ok and "Deleted." or "Delete failed.", Time = 3 })
+        local Ok, Err = Boyfinity:DeleteConfig(Boyfinity.Options.ConfigName.Value)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Deleted." or ("Delete failed: " .. tostring(Err)), Time = 3 })
     end,
 })
 
@@ -503,8 +503,8 @@ ConfigBox:AddButton({
         if Data == "" and getclipboard then
             Data = getclipboard()
         end
-        local Ok = Boyfinity:ImportConfig(Data)
-        Boyfinity:Notify({ Title = "Config", Description = Ok and "Imported." or "Invalid config.", Time = 3 })
+        local Ok, Err = Boyfinity:ImportConfig(Data)
+        Boyfinity:Notify({ Title = "Config", Description = Ok and "Imported." or ("Import failed: " .. tostring(Err)), Time = 3 })
     end,
 })
 ```
@@ -518,6 +518,8 @@ Rules for this block:
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
 - **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
 - **Config names are validated.** Empty and `"none"` are rejected with `Choose a config name first.` `SetAutoload` and `GetAutoload` also reject the `none` sentinel.
+- **The `ConfigList` dropdown auto-refreshes.** `SaveConfig` and `DeleteConfig` rebuild every `ConfigList` dropdown and select the newly saved name. Do not call `:Refresh` manually in the Settings block.
+- **Storage is unified.** All config and autoload operations use file storage only when `writefile`, `readfile`, `isfile`, `isfolder`, `listfiles`, `makefolder`, and `delfile` all exist. Otherwise every operation uses `getgenv()` so `ListConfigs()` matches `SaveConfig()`.
 - **Autoload is a name, not a copy.** `Save as autoload` writes the config, then stores the name in `<ConfigFolder>/autoload.txt`. `Overwrite autoload` saves the current values back to the stored name, so the user does not create a second config. Call `Boyfinity:LoadAutoloadConfig()` once at the end of the build, after every element exists.
 - **Per-map config folder.** Always set `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` (or `ConfigFolder` in `CreateWindow`) before building the Settings tab so `ListConfigs()` and `autoload.txt` never collide across games.
 - **Watermark is an overlay, not a library feature.** The script creates it: `Library:SetWatermark("My Script")` or `Library:AddDraggableLabel(...)` plus `Library:RegisterWatermark(label)`. The Settings toggle only flips its visibility. If the script never creates one, the toggle does nothing and nothing appears.

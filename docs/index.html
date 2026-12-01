@@ -1130,7 +1130,7 @@ Box:AddDropdown("Team", {
 })</code></pre>
 
         <h2>Combined key row</h2>
-        <p>Use <code>AddKeyToggle</code> for <code>[Name] [Keybind Picker] [Toggle]</code> on one row. It saves the key and enabled state as separate options. Key presses fire only while the toggle is on.</p>
+        <p>Use <code>AddKeyToggle</code> for <code>[Name] [Keybind Picker] [Toggle]</code> on one row. It saves the key and enabled state as separate options. <code>Mode = "Toggle"</code> makes the key turn the feature on and off, even when the switch is off. <code>Mode = "Hold"</code> only reports held state and never flips the switch.</p>
         <pre><code>local Aim = Box:AddKeyToggle("AimKey", "AimEnabled", {
     Text = "Aimbot",
     Default = "K",

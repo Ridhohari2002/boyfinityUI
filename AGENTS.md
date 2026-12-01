@@ -842,7 +842,14 @@ end
 
 **Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime.
 
-**Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` is the required shape for every feature keybind. It renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. Key presses only fire while the toggle is on. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
+**Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` is the required shape for every feature keybind. It renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
+
+**KeyToggle `Mode` decides key behavior.** Do not guess this:
+- `Mode = "Toggle"` — key press flips the row switch even when the switch is off. Use this whenever the user expects a keybind to turn a feature on and off. The key and switch stay in sync.
+- `Mode = "Hold"` — key press only reports `:GetState() == true` while held. It never flips the row switch. The feature stays gated by the switch.
+- `Mode = "Always"` — fires on each press while the switch is on.
+
+If a row is described as "keybind toggle" or "on/off key", it must use `Mode = "Toggle"`. A `Hold` row that does not toggle is correct behavior, not a bug.
 
 **Migration keybind rows.** Always replace a separate master toggle plus `AddLabel(...):AddKeyPicker(...)` with `AddKeyToggle`. Keep the old flag strings as `keyIndex` and `toggleIndex`. The only allowed standalone keypicker is a system/menu bind such as `MenuKey`, which has no feature toggle.
 

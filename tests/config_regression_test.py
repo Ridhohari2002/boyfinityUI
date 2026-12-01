@@ -126,7 +126,13 @@ def test_types_and_docs():
     check("docs: unified storage", "and <code>delfile</code> all exist" in docs, failures)
     check("types: key toggle declared", "AddKeyToggle: (self: Groupbox" in types, failures)
     check("docs: key toggle documented", "AddKeyToggle" in docs, failures)
-    check("agents: key toggle documented", "AddKeyToggle" in source("AGENTS.md"), failures)
+    agents = source("AGENTS.md")
+    check("agents: key toggle documented", "AddKeyToggle" in agents, failures)
+    check(
+        "agents: key toggle modes documented",
+        'Mode = "Toggle"' in agents and "never flips the row switch" in agents and "must use `Mode = \"Toggle\"`" in agents,
+        failures,
+    )
     return failures
 
 

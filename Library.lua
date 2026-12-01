@@ -841,7 +841,16 @@ UserInputService.InputBegan:Connect(function(Input, GameProcessed)
     end
 
     for _, Option in Library.Options do
-        if Option.Type == "KeyPicker" and Option.Value == Name and not Option.Disabled and (Option.EnabledOption == nil or Option.EnabledOption.Value == true) then
+        if
+            Option.Type == "KeyPicker"
+            and Option.Value == Name
+            and not Option.Disabled
+            and (
+                Option.EnabledOption == nil
+                or Option.EnabledOption.Value == true
+                or Option.Mode == "Toggle"
+            )
+        then
             if Option.Mode == "Hold" then
                 Option.Held = true
                 SafeCallback(Option.Callback, true)
@@ -2130,6 +2139,9 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
         if Api then
             Api.Enabled = ToggleApi.Value
         end
+        if KeyApi.Mode == "Toggle" then
+            KeyApi.Toggled = ToggleApi.Value
+        end
     end
 
     function ToggleApi:GetValue()
@@ -2159,6 +2171,14 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
 
     function ToggleApi:Destroy()
         Switch:Destroy()
+    end
+
+    local KeyCallback = KeyApi.Callback
+    KeyApi.Callback = function(State)
+        if ToggleApi and KeyApi.Mode == "Toggle" then
+            ToggleApi:SetValue(State == true)
+        end
+        SafeCallback(KeyCallback, State)
     end
 
     Switch.MouseButton1Click:Connect(function()

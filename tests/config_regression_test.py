@@ -71,6 +71,7 @@ def test_key_toggle_row():
     check("listener reads live key value", "Option.Value == Name" in key_state, failures)
     check("listener ignores default key", "Option.Default == Name" not in key_state and "Info.Default" not in key_state, failures)
     check("key toggle respects enabled state", "Option.EnabledOption.Value" in key_state, failures)
+    check("toggle mode bypasses switch gate", 'or Option.Mode == "Toggle"' in key_state, failures)
 
     factory_start = lib.index("function ElementFactory.KeyToggle(")
     factory_end = lib.index("function ElementFactory.ColorPicker(", factory_start)
@@ -82,6 +83,15 @@ def test_key_toggle_row():
     check("key toggle defines GetValue", "function ToggleApi:GetValue()" in factory, failures)
     check("key toggle defines GetState", "function ToggleApi:GetState()" in factory, failures)
     check("key toggle switch is active and topmost", "Active = true" in factory and "ZIndex = 5" in factory, failures)
+    check(
+        "key toggle wires key callback",
+        "local KeyCallback = KeyApi.Callback" in factory
+        and "KeyApi.Callback = function(State)" in factory
+        and "ToggleApi:SetValue(State == true)" in factory
+        and "SafeCallback(KeyCallback, State)" in factory,
+        failures,
+    )
+    check("key callback flips switch only in toggle mode", 'if KeyApi.Mode == "Toggle" then' in factory, failures)
 
     example = source("Example.lua")
     check("Example uses combined key toggle", 'Aimbot:AddKeyToggle("AimbotKey", "AimbotEnabled", {' in example, failures)

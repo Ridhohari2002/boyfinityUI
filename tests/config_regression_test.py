@@ -77,6 +77,11 @@ def test_key_toggle_row():
     factory = lib[factory_start:factory_end]
     check("key toggle switch is clickable", 'local Switch = New("TextButton"' in factory, failures)
     check("key toggle switch owns click handler", "Switch.MouseButton1Click:Connect(" in factory, failures)
+    check("key toggle SetValue is fully defined", "function ToggleApi:SetValue(Value, Silent)" in factory and "ToggleApi.Value = Value == true" in factory, failures)
+    check("key toggle SetValue does not call nil base", "local ToggleSetValue" not in factory, failures)
+    check("key toggle defines GetValue", "function ToggleApi:GetValue()" in factory, failures)
+    check("key toggle defines GetState", "function ToggleApi:GetState()" in factory, failures)
+    check("key toggle switch is active and topmost", "Active = true" in factory and "ZIndex = 5" in factory, failures)
 
     example = source("Example.lua")
     check("Example uses combined key toggle", 'Aimbot:AddKeyToggle("AimbotKey", "AimbotEnabled", {' in example, failures)

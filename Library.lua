@@ -2069,12 +2069,14 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
     local ToggleApi
 
     local Switch = New("TextButton", {
+        Active = true,
         AutoButtonColor = false,
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = S.OutlineColor,
         Position = UDim2.new(1, -4, 0.5, 0),
         Size = UDim2.fromOffset(30, 16),
         Text = "",
+        ZIndex = 5,
         Parent = KeyApi.Holder,
     })
     Pill(Switch)
@@ -2118,12 +2120,24 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
         KeyApi.TextLabel.TextColor3 = if On then S.FontColor else Color3.fromRGB(200, 200, 212)
     end
 
-    local ToggleSetValue = ToggleApi.SetValue
     function ToggleApi:SetValue(Value, Silent)
-        ToggleSetValue(self, Value, Silent)
-        if Api then
-            Api.Enabled = self.Value
+        ToggleApi.Value = Value == true
+        ToggleApi:Display()
+        if not Silent then
+            SafeCallback(ToggleApi.Callback, ToggleApi.Value)
+            SafeCallback(ToggleApi.Changed, ToggleApi.Value)
         end
+        if Api then
+            Api.Enabled = ToggleApi.Value
+        end
+    end
+
+    function ToggleApi:GetValue()
+        return ToggleApi.Value
+    end
+
+    function ToggleApi:GetState()
+        return ToggleApi.Value == true
     end
 
     function ToggleApi:OnChanged(Func)
@@ -2133,6 +2147,9 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
     function ToggleApi:SetDisabled(Disabled)
         ToggleApi.Disabled = Disabled == true
         Switch.Active = not ToggleApi.Disabled
+        if Api then
+            Api.Disabled = ToggleApi.Disabled
+        end
     end
 
     function ToggleApi:SetVisible(Visible)

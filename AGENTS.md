@@ -61,6 +61,7 @@ These are not style preferences. Breaking them changes behavior.
 11. **Ship the required Settings tab.** Every build includes the Menu / Themes / Config tab from section 3, even when the old script had no settings page. This is the one exception to rule 10.
 12. **Isolate config per game/map.** Always call `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` before creating the Settings tab (or pass `ConfigFolder = "boyfinityUI/<MapName>"` in `CreateWindow`) so each game has its own saved configs and `autoload.txt`.
 13. **Require tooltips on every interactive element.** Every button, toggle, checkbox, slider, input, dropdown, keypicker, and colorpicker must include a concise `Tooltip` describing what it does.
+14. **Feature keybinds are one row with their toggle.** Every user-facing feature keybind must use `Box:AddKeyToggle(keyIndex, toggleIndex, info)`. Never split a feature into a separate `AddToggle` row plus `AddLabel(...):AddKeyPicker(...)` row. Standalone `AddKeyPicker` is only for system/menu binds that truly have no enable toggle, such as `MenuKey`.
 
 ---
 
@@ -117,7 +118,7 @@ Box:AddSlider("FOV", { Text = "FOV", Min = 10, Max = 360, Default = 80, Rounding
 Box:AddDropdown("Hitbox", { Text = "Hitbox", Values = { "Head", "Chest" }, Default = "Head", Tooltip = "Target bone" })
 Box:AddDropdown("Flags", { Text = "Flags", Values = { "A", "B" }, Multi = true, Tooltip = "Active flags" })
 
-Box:AddLabel("Key", false, "Keybind tooltip"):AddKeyPicker("AimKey", { Default = "MB2", Mode = "Hold", Tooltip = "Activation key" })
+-- Feature keybind: key + toggle in one row. This is the default and mandatory shape.
 Box:AddKeyToggle("AimKey", "AimEnabled", {
     Text = "Aimbot",
     Default = "MB2",
@@ -126,6 +127,9 @@ Box:AddKeyToggle("AimKey", "AimEnabled", {
     Tooltip = "Activation key",
     ToggleTooltip = "Enables or disables aimbot.",
 })
+
+-- Standalone keypicker: system/menu binds only, never a normal feature row.
+Box:AddLabel("Menu bind", false, "Keybind tooltip"):AddKeyPicker("MenuKey", { Default = "RightShift", Mode = "Toggle", Tooltip = "Opens or closes the menu" })
 Box:AddLabel("Color", false, "Color tooltip"):AddColorPicker("Accent", { Default = Color3.fromRGB(139, 92, 246), Tooltip = "Color picker" })
 ```
 
@@ -579,10 +583,13 @@ Use section 6 tables. Always map:
 | Input | `AddInput(Flag, { Default, Placeholder, Numeric, Finished })` |
 | Single dropdown | `AddDropdown(Flag, { Values, Default })` |
 | Multi dropdown | `AddDropdown(Flag, { Values, Multi = true })`, value is a set |
-| Keybind | `AddKeyPicker(Flag, { Default, Mode })` |
+| Feature keybind | `AddKeyToggle(KeyFlag, ToggleFlag, { Text, Default, ToggleDefault, Mode })` |
+| System/menu keybind | `AddLabel(Text):AddKeyPicker(Flag, { Default, Mode })` only when there is no feature toggle |
 | Color | `AddColorPicker(Flag, { Default, Transparency })` |
 | Notification | `Boyfinity:Notify({ Title, Description, Time })` |
 | Dialog | `Window:AddDialog(Idx, { Title, Description, FooterButtons })` |
+
+For every feature keybind, pass the existing toggle flag as `ToggleFlag`. Do not create a second toggle row.
 
 ### Step 5 — verify
 
@@ -674,6 +681,8 @@ Rules for the shim:
 
 These are the common surfaces. Versions differ: confirm against the calls in the actual script before mapping.
 
+For every keybind row below, `ToggleFlag` means the feature's existing enable flag. Keep that exact string. If the old UI had no toggle, promote the flag the logic already uses to enable the feature; do not create a second enable state. Never leave a feature keybind as a standalone `AddKeyPicker` row.
+
 ### Linoria / Obsidian
 
 Almost 1:1.
@@ -699,7 +708,7 @@ If the script calls `Library.*` in many places, add `local Library = Boyfinity.L
 | `Tab:CreateSlider{ Name, Range = {min,max}, Increment, Suffix, CurrentValue, Flag }` | `Box:AddSlider(Flag, { Text = Name, Min = min, Max = max, Rounding = 0, Suffix = Suffix, Default = CurrentValue })` — `Increment` is a step, see gotchas |
 | `Tab:CreateInput{ Name, PlaceholderText, CurrentValue, RemoveTextAfterFocusLost, Flag }` | `Box:AddInput(Flag, { Text = Name, Default = CurrentValue, Placeholder = PlaceholderText, ClearTextOnFocus = RemoveTextAfterFocusLost })` |
 | `Tab:CreateDropdown{ Name, Options, CurrentOption, MultipleOptions, Flag }` | `Box:AddDropdown(Flag, { Text = Name, Values = Options, Default = CurrentOption, Multi = MultipleOptions })` |
-| `Tab:CreateKeybind{ Name, CurrentKeybind, HoldToInteract, Flag }` | `Box:AddLabel(Name):AddKeyPicker(Flag, { Default = CurrentKeybind, Mode = HoldToInteract and "Hold" or "Toggle" })` |
+| `Tab:CreateKeybind{ Name, CurrentKeybind, HoldToInteract, Flag }` | `Box:AddKeyToggle(Flag, ToggleFlag, { Text = Name, Default = CurrentKeybind, ToggleDefault = <old toggle default>, Mode = HoldToInteract and "Hold" or "Toggle" })` |
 | `Tab:CreateColorPicker{ Name, Color, Flag }` | `Box:AddLabel(Name):AddColorPicker(Flag, { Default = Color })` |
 | `Rayfield:Notify{ Title, Content, Duration }` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
 | `Rayfield.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
@@ -719,7 +728,7 @@ Rayfield multi-dropdown values are a set (`{ Option = true }`), same as boyfinit
 | `Group:AddSlider(flag, { Title, Min, Max, Default, Rounding })` | `Box:AddSlider(flag, { Text = Title, Min = Min, Max = Max, Default = Default, Rounding = Rounding })` |
 | `Group:AddInput(flag, { Title, Default, Placeholder, Numeric, Finished })` | `Box:AddInput(flag, { Text = Title, Default = Default, Placeholder = Placeholder, Numeric = Numeric, Finished = Finished })` |
 | `Group:AddDropdown(flag, { Title, Values, Multi, Default })` | `Box:AddDropdown(flag, { Text = Title, Values = Values, Multi = Multi, Default = Default })` |
-| `Group:AddKeybind(flag, { Title, Mode, Default })` | `Box:AddLabel(Title):AddKeyPicker(flag, { Default = Default, Mode = Mode })` |
+| `Group:AddKeybind(flag, { Title, Mode, Default })` | `Box:AddKeyToggle(flag, ToggleFlag, { Text = Title, Default = Default, ToggleDefault = <old toggle default>, Mode = Mode })` |
 | `Group:AddColorPicker(flag, { Title, Default })` | `Box:AddLabel(Title):AddColorPicker(flag, { Default = Default })` |
 | `Fluent.Options.Flag.Value` | `Boyfinity.Options.Flag.Value` |
 | `Fluent:Notify{ Title, Content, Duration }` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
@@ -738,7 +747,7 @@ Fluent `Mode` accepts `"Toggle"`, `"Hold"`, `"Press"` — same names as boyfinit
 | `Section:Slider({ Title, Value, Min, Max, Rounding })` | `Box:AddSlider(Title, { Text = Title, Default = Value, Min = Min, Max = Max, Rounding = Rounding })` |
 | `Section:Input({ Title, Value, Placeholder })` | `Box:AddInput(Title, { Text = Title, Default = Value, Placeholder = Placeholder })` |
 | `Section:Dropdown({ Title, Values, Value, Multi })` | `Box:AddDropdown(Title, { Text = Title, Values = Values, Default = Value, Multi = Multi })` |
-| `Section:Keybind({ Title, Value })` | `Box:AddLabel(Title):AddKeyPicker(Title, { Default = Value })` |
+| `Section:Keybind({ Title, Value })` | `Box:AddKeyToggle(Title, ToggleFlag, { Text = Title, Default = Value, ToggleDefault = <old toggle default> })` |
 | `Section:Colorpicker({ Title, Value })` | `Box:AddLabel(Title):AddColorPicker(Title, { Default = Value })` |
 | `WindUI:Notify({ Title, Content, Duration })` | `Boyfinity:Notify({ Title = Title, Description = Content, Time = Duration })` |
 
@@ -756,7 +765,7 @@ WindUI elements are often keyed by title. Check how the script reads state and k
 | `Section.Slider{ Title, Default, Min, Max, Rounding, Flag }` | `Box:AddSlider(Flag, { Text = Title, Default = Default, Min = Min, Max = Max, Rounding = Rounding })` |
 | `Section.Textbox{ Title, Default, Placeholder, Flag }` | `Box:AddInput(Flag, { Text = Title, Default = Default, Placeholder = Placeholder })` |
 | `Section.Dropdown{ Title, Options, Default, Flag }` | `Box:AddDropdown(Flag, { Text = Title, Values = Options, Default = Default })` |
-| `Section.Keybind{ Title, Default, Flag }` | `Box:AddLabel(Title):AddKeyPicker(Flag, { Default = Default })` |
+| `Section.Keybind{ Title, Default, Flag }` | `Box:AddKeyToggle(Flag, ToggleFlag, { Text = Title, Default = Default, ToggleDefault = <old toggle default> })` |
 | `Window.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
 
 Kavo keybinds are usually press-based. Confirm the original callback first; use `Mode = "Press"` only when it ignored state.
@@ -773,7 +782,7 @@ Kavo keybinds are usually press-based. Confirm the original callback first; use 
 | `Section:AddSlider({ Name, Min, Max, Default, Increment, Flag })` | `Box:AddSlider(Flag, { Text = Name, Min = Min, Max = Max, Default = Default, Rounding = Increment })` |
 | `Section:AddInput({ Name, Default, Placeholder, Numeric, Finished, Flag })` | `Box:AddInput(Flag, { Text = Name, Default = Default, Placeholder = Placeholder, Numeric = Numeric, Finished = Finished })` |
 | `Section:AddDropdown({ Name, Options, Default, Flag })` | `Box:AddDropdown(Flag, { Text = Name, Values = Options, Default = Default })` |
-| `Section:AddKeybind({ Name, Default, Flag })` | `Box:AddLabel(Name):AddKeyPicker(Flag, { Default = Default })` |
+| `Section:AddKeybind({ Name, Default, Flag })` | `Box:AddKeyToggle(Flag, ToggleFlag, { Text = Name, Default = Default, ToggleDefault = <old toggle default> })` |
 | `OrionLib.Flags.Flag` | `Boyfinity.Options.Flag.Value` |
 | `OrionLib:MakeNotification{ Name, Content, Time }` | `Boyfinity:Notify({ Title = Name, Description = Content, Time = Time })` |
 
@@ -809,7 +818,7 @@ end
 
 **Inputs.** `Finished = true` fires only on Enter. If old logic fired per keystroke, leave `Finished` off.
 
-**Keybinds.** `Hold` means `:GetState()` is true while held. `Toggle` means the callback receives the new state. `Press` fires once per press. Do not mix them.
+**Keybinds.** `Hold` means `:GetState()` is true while held. `Toggle` means the callback receives the new state. `Press` fires once per press. Do not mix them. Every feature keybind must render through `AddKeyToggle`; standalone `AddKeyPicker` is reserved for system/menu binds with no feature toggle.
 
 **Colors.** Always `Color3`. If the old library used hex strings, convert once at creation, not in logic.
 
@@ -833,9 +842,9 @@ end
 
 **Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime.
 
-**Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. Key presses only fire while the toggle is on. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
+**Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` is the required shape for every feature keybind. It renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. Key presses only fire while the toggle is on. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
 
-**Migration keybind rows.** Replace a separate master toggle plus `AddLabel(...):AddKeyPicker(...)` with `AddKeyToggle` when the UI needs one row. Keep the old flag strings as `keyIndex` and `toggleIndex`.
+**Migration keybind rows.** Always replace a separate master toggle plus `AddLabel(...):AddKeyPicker(...)` with `AddKeyToggle`. Keep the old flag strings as `keyIndex` and `toggleIndex`. The only allowed standalone keypicker is a system/menu bind such as `MenuKey`, which has no feature toggle.
 
 **Notifications.** Old `Content` becomes `Description`.
 
@@ -853,6 +862,8 @@ end
 - [ ] Multi-dropdown consumers handle the set shape.
 - [ ] Slider numeric behavior is unchanged (no accidental step rounding).
 - [ ] Keybind modes match old behavior (hold vs toggle vs press).
+- [ ] Every feature keybind uses one-row `AddKeyToggle`; no separate feature toggle + keypicker rows.
+- [ ] Standalone `AddKeyPicker` appears only for a system/menu bind with no feature toggle.
 - [ ] Notifications still appear with the same text.
 - [ ] The logic block diff is empty, or contains only UI value reads.
 - [ ] Script runs: window opens, tabs render, every element responds.
@@ -881,6 +892,7 @@ Rules:
 - Use the mapping in AGENTS.md. If a mapping is missing, inspect Example.lua or Library.d.luau; do not guess.
 - Prefer the adapter shim (Path A) if the script is large. Otherwise rewrite only the UI block (Path B).
 - Set `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` before creating the window/Settings tab, and add `Tooltip` to every interactive element.
+- Render every feature keybind as one row with `AddKeyToggle(keyFlag, toggleFlag, info)`. Do not create a separate toggle row plus keypicker row. Standalone `AddKeyPicker` is only for system/menu binds with no feature toggle.
 - Add the required Settings tab from section 3 of AGENTS.md, unchanged except the watermark text.
 - After the migration, list every changed line outside the UI block and justify it. The expected answer is none.
 - Run the verification checklist in AGENTS.md and report each item.
@@ -899,6 +911,7 @@ local Boyfinity = loadstring(game:HttpGet("https://raw.githubusercontent.com/Rid
 - Do not move logic into UI callbacks or vice versa.
 - Do not add theme/profile-card code unless the user asked for it.
 - Do not skip the required Settings tab, and do not rename its flags.
+- Do not split a feature keybind into a separate toggle row and keypicker row. Use `AddKeyToggle`.
 - Do not use a one-shot button for the keybind menu; the Settings row is the `MenuKeybindMenu` toggle.
 - Do not autoload `"none"`; use `Boyfinity:ClearAutoload()` to remove an autoload.
 - Do not fetch `addons/*` or call `Library:SetTheme`. Neither exists in this version.

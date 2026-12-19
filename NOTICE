@@ -1,0 +1,52 @@
+boyfinityUI 2.1.0 - NOTICE
+
+This file records what came from where. It does not change the LICENSE.
+
+
+1. Upstream: Obsidian
+
+   Project:   Obsidian, a Roblox UI library
+   Author:    deividcomsono
+   Source:    https://github.com/deividcomsono/Obsidian
+   License:   MIT
+   Copyright: (c) 2025 deividcomsono
+
+   The MIT text in LICENSE is the upstream notice kept verbatim. It is kept
+   because boyfinityUI models its public API on the Obsidian surface, and the
+   element names, option table shapes and call signatures follow that API so
+   existing Obsidian scripts keep working.
+
+   No source file from Obsidian is copied into this repository. Library.lua is
+   an independent renderer written for this project (see its file header). The
+   API surface itself is not copyrightable expression; the implementation is,
+   and it is not reused here.
+
+
+2. This project: boyfinityUI
+
+   Original work in this repository: the renderer, layout, widgets, profile
+   card, theme system, config system, notifications, dialogs, tooltips,
+   keybind menu, responsive touch layout, documentation, examples and tests.
+
+   A separate copyright line naming a boyfinityUI copyright holder has NOT
+   been declared. The project owner has not confirmed a legal name for that
+   line, and this notice does not invent one. Until it is declared, the
+   repository's own contributions are distributed under the MIT terms in
+   LICENSE without an additional copyright assertion, and nothing here may be
+   read as a claim over the upstream work.
+
+
+3. Third-party assets
+
+   Icons: the Lucide icon set, loaded at runtime by Library:SetIconModule or
+   the default loader. Lucide is distributed under the ISC License.
+   Source: https://lucide.dev
+
+   No other third-party code, font binary or asset is bundled in this release.
+
+
+4. Combined distribution
+
+   MIT is compatible with MIT and with ISC for the assets listed above, so the
+   combined release may be distributed under the LICENSE terms. Every copy of
+   this release must keep both LICENSE and this NOTICE.

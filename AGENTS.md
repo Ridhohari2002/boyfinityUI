@@ -62,6 +62,8 @@ These are not style preferences. Breaking them changes behavior.
 12. **Isolate config per game/map.** Always call `Boyfinity:SetConfigFolder("boyfinityUI/<MapName>")` before creating the Settings tab (or pass `ConfigFolder = "boyfinityUI/<MapName>"` in `CreateWindow`) so each game has its own saved configs and `autoload.txt`.
 13. **Require tooltips on every interactive element.** Every button, toggle, checkbox, slider, input, dropdown, keypicker, and colorpicker must include a concise `Tooltip` describing what it does.
 14. **Feature keybinds are one row with their toggle.** Every user-facing feature keybind must use `Box:AddKeyToggle(keyIndex, toggleIndex, info)`. Never split a feature into a separate `AddToggle` row plus `AddLabel(...):AddKeyPicker(...)` row. Standalone `AddKeyPicker` is only for system/menu binds that truly have no enable toggle, such as `MenuKey`.
+15. **Register every state-backed element in the post-load sync.** Whenever you add a UI toggle, slider, dropdown, or keybind backed by state `S`, always register its flag in the post-`LoadAutoloadConfig()` sync table (`flags` / `numbers`) and apply any side-effect (e.g. `panel.Visible`, `applyForceTpp`) immediately after autoload. A widget value changing is not the same as the script's own state variable changing.
+16. **Config loads are silent by default.** `LoadConfig(name)`, `LoadAutoloadConfig()`, `ImportConfig(json)` and `ApplyConfig(data)` do NOT fire element `Callback`/`Changed` unless you pass `true` (`LoadConfig(name, true)`, `ApplyConfig(data, true)`). To react to a load without per-element callbacks, use `Boyfinity:OnConfigLoaded(function(data, firedCallbacks) end)`. Never assume a `Callback` ran just because a config loaded.
 
 ---
 
@@ -175,13 +177,78 @@ Boyfinity:ListConfigs()
 Boyfinity:DeleteConfig("main")
 
 Boyfinity:SetAutoload("main")          -- this config loads on start
-Boyfinity:LoadAutoloadConfig()         -- call once, after every element exists
+Boyfinity:LoadAutoloadConfig()         -- call once, after every element exists (silent)
+Boyfinity:LoadAutoloadConfig(true)     -- same, fires Callback/Changed for changed values
 Boyfinity:GetAutoload()
 Boyfinity:ClearAutoload()
 
+-- Optional: one hook after any successful load, silent or not.
+local ConfigHook = Boyfinity:OnConfigLoaded(function(Data, FiredCallbacks)
+    -- sync script state here; Data is the applied table
+end)
+ConfigHook:Disconnect()
+
 local data = Boyfinity.Library:GetConfig()
-Boyfinity.Library:ApplyConfig(data)
+Boyfinity.Library:ApplyConfig(data)        -- silent
+Boyfinity.Library:ApplyConfig(data, true)  -- with callbacks
 ```
+
+`LoadConfig` / `LoadAutoloadConfig` / `ImportConfig` / `ApplyConfig` accept a trailing `true` to fire
+element callbacks. With `nil` or `false` they only move values. `OnConfigLoaded` runs in both cases.
+
+And a script that keeps its own state variables does not rely on `OnConfigLoaded` alone. Register
+every widget you add in one sync table and apply it right after autoload. This is required whenever
+you add a UI toggle, slider, dropdown, or keybind backed by state `S`:
+
+```lua
+-- Keyed by the field name on S. flags = booleans, numbers = slider values.
+local flags, numbers = {}, {}
+
+-- Example: toggle whose state lives in S.spawnSteal, with a side-effect.
+local SpawnToggle = Box:AddToggle("SpawnSteal", {
+    Text = "Spawn steal",
+    Default = false,
+    Callback = function(v) S.spawnSteal = v; panel.Visible = v end,
+})
+flags.spawnSteal = {
+    option = SpawnToggle,
+    apply = function(v) S.spawnSteal = v; panel.Visible = v end,
+}
+
+local SpeedSlider = Box:AddSlider("WalkSpeed", {
+    Text = "Walk speed", Min = 8, Max = 100, Default = 16, Rounding = 0,
+    Callback = function(v) S.speed = v end,
+})
+numbers.speed = {
+    option = SpeedSlider,
+    apply = function(v) S.speed = v end,
+}
+
+local function syncStateFromUI()
+    for field, entry in pairs(flags) do
+        local v = entry.option.Value == true
+        if S[field] ~= v then
+            S[field] = v
+            entry.apply(v)
+        end
+    end
+    for field, entry in pairs(numbers) do
+        local v = entry.option.Value
+        if S[field] ~= v then
+            S[field] = v
+            entry.apply(v)
+        end
+    end
+end
+
+-- after every element exists, once:
+Boyfinity:LoadAutoloadConfig()
+syncStateFromUI()
+```
+
+`LoadAutoloadConfig()` is silent, so nothing else sets `S` for you. Any toggle, slider, dropdown or
+keybind you add MUST be registered in this sync table; an entry missing from it means the feature
+runs on its old state after autoload while the widget shows the loaded value.
 
 With `writefile`: `<ConfigFolder>/<name>.json` (default `boyfinityUI/<name>.json`), autoload name in `<ConfigFolder>/autoload.txt`. Nested paths (e.g. `boyfinityUI/ChessDuels`) create parent folders automatically. Without `writefile`: `getgenv().boyfinityUI_Configs[ConfigFolder]` and `getgenv().boyfinityUI_Autoload[ConfigFolder]`.
 
@@ -534,7 +601,7 @@ Rules for this block:
 - **DPI is a multiplier.** Slider is percent; pass `Value / 100`. Range 0.5–2.0.
 - **`MenuKey` is bound in the core.** The keypicker only stores the key and forwards it with `Boyfinity:SetMenuKey`. No callback that hides the window.
 - **Themes are wrapper-level.** `Boyfinity:SetTheme` for presets, `Boyfinity:SetAccent` for a custom accent. There is no `Library:SetTheme`.
-- **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig`. No addon file.
+- **Config is built in.** `SaveConfig` / `LoadConfig` / `DeleteConfig` / `ListConfigs` / `SetAutoload` / `LoadAutoloadConfig` / `ExportConfig` / `ImportConfig` / `OnConfigLoaded`. No addon file.
 - **Config names are validated.** Empty and `"none"` are rejected with `Choose a config name first.` `SetAutoload` and `GetAutoload` also reject the `none` sentinel.
 - **The `ConfigList` dropdown auto-refreshes.** `SaveConfig` and `DeleteConfig` rebuild every `ConfigList` dropdown and select the newly saved name. Do not call `:Refresh` manually in the Settings block.
 - **Storage is unified.** All config and autoload operations use file storage only when `writefile`, `readfile`, `isfile`, `isfolder`, `listfiles`, `makefolder`, and `delfile` all exist. Otherwise every operation uses `getgenv()` so `ListConfigs()` matches `SaveConfig()`.
@@ -840,7 +907,20 @@ end
 
 **Profile card is opt-in per window.** `Window.ProfileBar` is always present after `CreateWindow`; call `Profile:SetUser` to fill it. Leaving it alone shows the local player's display name and membership tier.
 
-**Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime.
+**Keypicker fields.** `Default` is a key name (`"MB2"`, `"F"`), `Mode` is `"Toggle"` | `"Hold"` | `"Always"`. Right-click the key button cycles the mode at runtime. On a touch-only device (`Library.IsMobile`) a small chip left of the key shows the current mode and cycles it on tap, because there is no right-click; the desktop path is unchanged and `Api.ModeChip` is `nil` there. Never bind a feature to that chip — tap must not toggle the feature.
+
+**Touch support.** Every interactive element goes through `InputBegan`/`InputChanged`/`InputEnded` with `MouseButton1` **or** `Touch`, or through a `TextButton` click, which Roblox fires for taps. Sliders get a 40px transparent hit strip on touch devices because the visible track is 4px. Drag, slider and colour picker remember the `InputObject` that started the gesture, so a second finger cannot take over, and only that touch can end it. Window drags are clamped so at least 72px of the window stays on screen, and a window taller or wider than the screen keeps its top-left corner reachable. Touch targets are not enlarged elsewhere: a 26px row scaled by a 0.55 phone `UIScale` is ~14px.
+
+**Responsive layout (touch only).** `Library.IsMobile` switches the layout:
+- The window is fitted to the viewport (`viewport - 16`, minimum 260px) and `UIScale` stays at `1`, so rows keep their real pixel size. The design box is never shrunk below readable.
+- Rows are at least 40px (`Library.Touch.Row`), sidebar tab buttons 40px, slider rows 56px with a 40px hit strip, dropdown rows 40px, key button and mode chip 30px.
+- `AddLeftGroupbox` / `AddRightGroupbox` stack vertically instead of splitting the width in half.
+- The sidebar is 45% of the window (132-200px) and collapses to zero on tab select; the topbar gets a drawer button and the collapsed header shows the active tab name instead of the script title. `Window:SetSidebarVisible(false)` / `IsSidebarVisible()` drive the same state.
+- The search box shrinks to `clamp(width * 0.34, 88, 150)` so the title is not pushed under it.
+
+Desktop uses none of this: fixed 216px sidebar, 232px search, 26/30/46 rows, 36px tabs, `UIScale` fit and no drawer button.
+
+**Viewport scaling.** Desktop: the window is 720x600 by design and `UIScale` fits it to the viewport, clamped to `0.4..1`. Touch: no scaling, the window is resized instead.
 
 **Combined key row.** `Box:AddKeyToggle(keyIndex, toggleIndex, info)` is the required shape for every feature keybind. It renders `[Name] [Keybind Picker] [Toggle]` on one row. It registers the key under `Options[keyIndex]` and the enabled state under `Toggles[toggleIndex]`. `ToggleDefault`, `ToggleCallback`, `ToggleTooltip`, `ToggleDisabled`, and `ToggleVisible` configure the right-hand switch. Both values survive config save/load and autoload. The runtime listener reads the live `Options[keyIndex].Value`, so changing `K` to `O` and saving works without reloading the script.
 
@@ -850,6 +930,24 @@ end
 - `Mode = "Always"` — fires on each press while the switch is on.
 
 If a row is described as "keybind toggle" or "on/off key", it must use `Mode = "Toggle"`. A `Hold` row that does not toggle is correct behavior, not a bug.
+
+**Key rebinding.** Click the key button to listen, press a key or mouse button to bind, press `Escape` or `Backspace` to cancel. While a row is listening the menu key and every feature keybind are suspended, so binding a key never fires the feature already using it. `:SetDisabled(true)` blocks rebinding.
+
+**Config load is silent by default.** `ApplyConfig`, `LoadConfig`, `LoadAutoloadConfig` and `ImportConfig` apply every value silently; `Callback`/`Changed` fire only for changed values AND only when the trailing argument is `true` (`ApplyConfig(data, true)`, `LoadConfig(name, true)`, `LoadAutoloadConfig(true)`). `Boyfinity:OnConfigLoaded(fn)` runs after every successful load regardless, receives `(data, firedCallbacks)`, and is cleared by `Unload()` — re-register after re-init. Any widget whose state is mirrored into your own `S` table must be registered in a sync table applied after `LoadAutoloadConfig()`; see hard rule 15.
+
+**Destroy unregisters.** Every element `:Destroy()` removes itself from `Options`/`Toggles`, from the groupbox element list, from the keybind menu, and closes any popup it owns. A destroyed element is no longer written into configs and no longer fires callbacks. `Box:Destroy()` destroys every element it owns first, so nothing stays registered. Destroying twice is safe.
+
+**Config names.** `""`, `"none"`, names containing `/`, `\`, or `..` are rejected as `invalid config name`. Deleting a config also clears it as autoload. `GetAutoload()` returns `nil` when the stored config no longer exists.
+
+**Menu key.** `SetMenuKey` rejects `""` and `"None"` and falls back to `RightShift`. Never save a menu key from untrusted config data without this guard.
+
+**Unload and re-initialise.** `Unload()` disconnects every listener and destroys the window and overlays, but keeps the `ScreenGui` and its empty root layers so a later `CreateWindow` can render again in the same script. `CreateWindow` clears `Library.Unloaded` and re-attaches the global key, popup and tooltip listeners exactly once. Do not call `Unload()` and then reuse the old window object; build a new one.
+
+**Window drag.** Drag starts from the title bar / overlay body, never from a `TextBox`; clicking the search box focuses it and leaves the window in place.
+
+**Slider bounds.** `Default` is clamped to `[Min, Max]` at creation. Negative values round symmetrically (half away from zero).
+
+**Multi dropdown values.** Values are filtered to the current option list and copied, never aliased. Array-shaped input (`{ "A", "B" }`) is converted to a set. Numeric single-dropdown defaults are treated as option indices.
 
 **Migration keybind rows.** Always replace a separate master toggle plus `AddLabel(...):AddKeyPicker(...)` with `AddKeyToggle`. Keep the old flag strings as `keyIndex` and `toggleIndex`. The only allowed standalone keypicker is a system/menu bind such as `MenuKey`, which has no feature toggle.
 
@@ -879,6 +977,7 @@ If a row is described as "keybind toggle" or "on/off key", it must use `Mode = "
 - [ ] Settings tab exists with the Menu, Themes, and Config groupboxes.
 - [ ] Keybind menu toggle, custom cursor, notification side, DPI, menu bind, watermark all work.
 - [ ] Save, load, delete, overwrite autoload, export, and import config all work.
+- [ ] Load is silent by default; every state-backed widget is registered in the post-`LoadAutoloadConfig()` sync table (or the script uses `LoadConfig(name, true)` / `OnConfigLoaded`).
 - [ ] Empty and `"none"` config names are rejected with a warning.
 - [ ] No `addons/` fetch, no `ThemeManager` / `SaveManager` calls remain.
 - [ ] Config goes through `Boyfinity:SaveConfig` / `LoadConfig`, not a stub.

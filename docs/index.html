@@ -527,7 +527,7 @@
 </div>
 
 <footer class="foot">
-  <span>boyfinityUI v2.0.0</span>
+  <span>boyfinityUI v2.1.0</span>
   <span>built on Obsidian (MIT) by deividcomsono</span>
   <span>docs by mahi</span>
 </footer>
@@ -553,7 +553,7 @@ local Window = Boyfinity:CreateWindow({
     Title = "boyfinityUI",
     Subtitle = "My Map",
     Icon = 120508213351603,
-    Footer = "v2.0.0",
+    Footer = "v2.1.0",
     Theme = "Boyfinity",
     Font = "Enum.Font.Gotham",
 })
@@ -569,7 +569,7 @@ Box:AddToggle("MyToggle", {
 
         <h2>What you get</h2>
         <ul>
-          <li><strong>Window</strong> with search, tabs, dragging, resizing, mobile scaling, subtitle, asset icon, font, and font size.</li>
+          <li><strong>Window</strong> with search, tabs, dragging, resizing, subtitle, asset icon, font, and font size. On touch the window is fitted to the viewport instead of being scaled down, so rows keep a 40px touch target.</li>
           <li><strong>Profile card</strong> with avatar, username, tier tag, and name sensor.</li>
           <li><strong>Elements</strong>: labels, buttons, toggles, checkboxes, inputs, sliders, dropdowns, keybinds, color pickers, dividers, images.</li>
           <li><strong>Config</strong>: built-in <code>SaveConfig</code>, <code>LoadConfig</code>, <code>DeleteConfig</code>, <code>ListConfigs</code>, plus <code>ExportConfig</code> / <code>ImportConfig</code> for clipboard transfer.</li>
@@ -665,7 +665,7 @@ print(Boyfinity.Toggles.Enabled.Value)</code></pre>
             <tr><td><code>Subtitle</code></td><td>string</td><td><code>nil</code></td></tr>
             <tr><td><code>ConfigFolder</code></td><td>string</td><td><code>"boyfinityUI"</code></td></tr>
             <tr><td><code>Icon</code></td><td>string or number</td><td><code>nil</code></td></tr>
-            <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v2.0.0"</code></td></tr>
+            <tr><td><code>Footer</code></td><td>string</td><td><code>"boyfinityUI v2.1.0"</code></td></tr>
             <tr><td><code>Theme</code></td><td>string or false</td><td><code>"Boyfinity"</code></td></tr>
             <tr><td><code>Font</code></td><td>EnumItem, Font, or string</td><td><code>Enum.Font.RobotoMono</code></td></tr>
             <tr><td><code>FontSize</code></td><td>number</td><td><code>12</code></td></tr>
@@ -715,6 +715,10 @@ Library:SetWindowVisible(true)</code></pre>
             <tr><td><code>Window:SetCornerRadius(px)</code></td><td>Updates window rounding.</td></tr>
             <tr><td><code>Window:SetFooter(text)</code></td><td>Replaces the footer text.</td></tr>
             <tr><td><code>Window:SetMobileButtonVisible(bool)</code></td><td>Hides or shows the touch toggle.</td></tr>
+            <tr><td><code>Window:SetSidebarVisible(bool)</code></td><td>Shows or collapses the tab sidebar. Desktop starts expanded; touch collapses it after a tab is chosen.</td></tr>
+            <tr><td><code>Window:IsSidebarVisible()</code></td><td>Returns whether the sidebar is expanded.</td></tr>
+            <tr><td><code>Window.DrawerButton</code></td><td>The touch-only sidebar toggle in the topbar, or <code>nil</code> on desktop.</td></tr>
+            <tr><td><code>Window.ActiveTabLabel</code></td><td>Touch-only header label showing the active tab while the sidebar is collapsed.</td></tr>
             <tr><td><code>Window.MobileButton</code></td><td>The touch toggle, or <code>nil</code> on desktop.</td></tr>
             <tr><td><code>Window.ProfileBar</code></td><td>The mounted profile card.</td></tr>
           </tbody>
@@ -1141,6 +1145,16 @@ Box:AddDropdown("Team", {
 })</code></pre>
 
         <p>The listener reads <code>Boyfinity.Options.AimKey.Value</code> on every press. Changing the key to <code>O</code> and saving a config or autoload makes <code>O</code> work immediately.</p>
+
+        <h2>Stability contracts</h2>
+        <ul>
+          <li><strong>Rebinding.</strong> Click the key button, press a key to bind, press <code>Escape</code> to cancel. While a row listens, the menu key and all feature keybinds are suspended.</li>
+          <li><strong>Config load fires callbacks.</strong> <code>ApplyConfig</code> applies silently, then fires <code>Callback</code> and <code>Changed</code> for every option whose value changed. Pass <code>ApplyConfig(data, false)</code> for a silent restore.</li>
+          <li><strong>Destroy unregisters.</strong> A destroyed element leaves <code>Options</code>/<code>Toggles</code>, the groupbox list, the keybind menu, and closes its popup. It is no longer saved into configs.</li>
+          <li><strong>Config names.</strong> Empty, <code>none</code>, and any name containing <code>/</code>, <code>\</code>, or <code>..</code> is rejected. Deleting the autoloaded config clears the autoload.</li>
+          <li><strong>Menu key.</strong> Empty and <code>None</code> fall back to <code>RightShift</code>.</li>
+          <li><strong>Bounds.</strong> Slider defaults clamp to <code>Min</code>/<code>Max</code>. Multi-dropdown values are filtered to the current options and copied, not aliased.</li>
+        </ul>
 
         <h2>Modes</h2>
         <table>

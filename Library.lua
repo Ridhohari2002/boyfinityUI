@@ -18,7 +18,7 @@ end)
 local FONT = Font.fromEnum(FONT_ENUM)
 
 local Library = {
-    Version = "2.0.0",
+    Version = "2.1.0",
     Options = {},
     Toggles = {},
     Tabs = {},
@@ -37,6 +37,24 @@ local Library = {
     FontSize = 12,
     KeyPickerListening = false,
 }
+
+-- Touch layout constants. Desktop keeps every one of these values.
+Library.Touch = {
+    Row = 40,
+    SidebarMin = 132,
+    SidebarMax = 200,
+    WindowMin = 260,
+    Margin = 8,
+}
+
+local TOUCH = Library.Touch
+
+local function TouchRow(Default)
+    if Library.IsMobile then
+        return math.max(Default, TOUCH.Row)
+    end
+    return Default
+end
 
 Library.Scheme = {
     BackgroundColor = Color3.fromRGB(10, 10, 14),
@@ -332,6 +350,8 @@ local NotifyLayer = New("Frame", {
     Parent = ScreenGui,
 })
 Library.NotifyLayer = NotifyLayer
+-- Survives Unload so a later CreateWindow can reuse the same GUI roots.
+NotifyLayer:SetAttribute("BoyfinityPersistent", true)
 
 local PopupLayer = New("Frame", {
     BackgroundTransparency = 1,
@@ -341,6 +361,7 @@ local PopupLayer = New("Frame", {
     Parent = ScreenGui,
 })
 Library.PopupLayer = PopupLayer
+PopupLayer:SetAttribute("BoyfinityPersistent", true)
 
 local PopupCatcher = New("TextButton", {
     AutoButtonColor = false,
@@ -361,12 +382,7 @@ function Library:ClosePopup()
     PopupLayer.Visible = false
 end
 
-PopupCatcher.MouseButton1Click:Connect(function()
-    Library:ClosePopup()
-end)
-
 --// tooltip \\--
-
 local TooltipBox = New("Frame", {
     AutomaticSize = Enum.AutomaticSize.XY,
     BackgroundColor3 = S.MainColor,
@@ -375,6 +391,7 @@ local TooltipBox = New("Frame", {
     ZIndex = 350,
     Parent = ScreenGui,
 })
+TooltipBox:SetAttribute("BoyfinityPersistent", true)
 Corner(TooltipBox, 4)
 Stroke(TooltipBox, S.OutlineColor)
 Pad(TooltipBox, 8, 8, 5, 5)
@@ -411,11 +428,26 @@ local function HideTooltip(Owner)
     end
 end
 
-Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
-    if ActiveTooltipOwner and Input.UserInputType == Enum.UserInputType.MouseMovement then
-        PositionTooltip(Input.Position.X, Input.Position.Y)
+-- The popup catcher and the tooltip tracker belong to the persistent GUI roots,
+-- so they are re-attached (once) when the library is re-initialised.
+local function BindRootSignals()
+    if Library.RootSignalsBound then
+        return
     end
-end))
+    Library.RootSignalsBound = true
+
+    Library:GiveSignal(PopupCatcher.MouseButton1Click:Connect(function()
+        Library:ClosePopup()
+    end))
+
+    Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
+        if ActiveTooltipOwner and Input.UserInputType == Enum.UserInputType.MouseMovement then
+            PositionTooltip(Input.Position.X, Input.Position.Y)
+        end
+    end))
+end
+
+BindRootSignals()
 
 local function AttachTooltip(Target, Api, Info)
     local NormalText = Info and Info.Tooltip
@@ -490,6 +522,7 @@ local NotifyStack = New("Frame", {
     Size = UDim2.fromScale(1, 1),
     Parent = NotifyLayer,
 })
+NotifyStack:SetAttribute("BoyfinityPersistent", true)
 local NotifyList = List(NotifyStack, 8, false, Enum.HorizontalAlignment.Right)
 Pad(NotifyStack, 12, 12, 12, 12)
 
@@ -507,7 +540,9 @@ local function RefreshNotifyStack()
     elseif NotifySide == "BottomLeft" or NotifySide == "BottomRight" then
         NotifyList.VerticalAlignment = Enum.VerticalAlignment.Bottom
     else
-        NotifyList.VerticalAlignment = Enum.VerticalAlignment.Center
+        -- Left/Right are side-anchored stacks, not centre-screen cards. Centre put
+        -- toasts over the crosshair on every default script.
+        NotifyList.VerticalAlignment = Enum.VerticalAlignment.Bottom
     end
 end
 
@@ -603,7 +638,7 @@ function Library:Notify(...)
 
     local Closed = false
     local function Close()
-        if Closed then
+        if Closed or not Card.Parent then
             return
         end
         Closed = true
@@ -612,7 +647,9 @@ function Library:Notify(...)
             Size = UDim2.fromOffset(Width, 0),
         }):Play()
         task.delay(0.18, function()
-            Card:Destroy()
+            if Card.Parent then
+                Card:Destroy()
+            end
         end)
     end
 
@@ -620,7 +657,11 @@ function Library:Notify(...)
         TweenService:Create(Progress, TweenInfo.new(Data.Time, Enum.EasingStyle.Linear), {
             Size = UDim2.new(0, 0, 0, 2),
         }):Play()
-        task.delay(Data.Time, Close)
+        task.delay(Data.Time, function()
+            if Card.Parent then
+                Close()
+            end
+        end)
     end
 
     Card.MouseButton1Click:Connect(Close)
@@ -633,39 +674,139 @@ end
 
 --// draggable \\--
 
+local function ScaleOf(Object)
+    local Scale = Object:FindFirstChildOfClass("UIScale")
+    if Scale then
+        return math.max(0.01, Scale.Scale)
+    end
+    local Ancestor = Object.Parent
+    local ParentScale = Ancestor and Ancestor:FindFirstChildOfClass("UIScale")
+    if ParentScale then
+        return math.max(0.01, ParentScale.Scale)
+    end
+    return 1
+end
+
+-- Touch carries its own coordinates. Mouse movement keeps the source it always
+-- used, so desktop dragging is bit-for-bit unchanged.
+local function ScreenPoint(Input)
+    if Input.UserInputType == Enum.UserInputType.Touch then
+        return Vector2.new(Input.Position.X, Input.Position.Y)
+    end
+    return UserInputService:GetMouseLocation()
+end
+
+-- A drag can push the window off every edge. Keep a corner of it reachable so a
+-- touch user cannot lose the UI. Bounds come from the popup layer, which sits in
+-- the same coordinate space as AbsolutePosition (ScreenGui.AbsoluteSize does not
+-- account for the top bar inset).
+local function KeepOnScreen(Object)
+    local Origin = PopupLayer.AbsolutePosition
+    local Extent = PopupLayer.AbsoluteSize
+    local Abs, Size = Object.AbsolutePosition, Object.AbsoluteSize
+    local Margin = math.min(72, Size.X, Size.Y)
+    local MaxX = Origin.X + Extent.X
+    local MaxY = Origin.Y + Extent.Y
+    local Dx, Dy = 0, 0
+
+    -- A window taller (or wider) than the screen must keep its top-left reachable,
+    -- otherwise the title bar and the drawer button end up off screen.
+    if Abs.X < Origin.X then
+        Dx = Origin.X - Abs.X
+    elseif Abs.X + Size.X < Origin.X + Margin then
+        Dx = (Origin.X + Margin) - (Abs.X + Size.X)
+    elseif Abs.X > MaxX - Margin then
+        Dx = (MaxX - Margin) - Abs.X
+    end
+    if Abs.Y < Origin.Y then
+        Dy = Origin.Y - Abs.Y
+    elseif Abs.Y + Size.Y < Origin.Y + Margin then
+        Dy = (Origin.Y + Margin) - (Abs.Y + Size.Y)
+    elseif Abs.Y > MaxY - Margin then
+        Dy = (MaxY - Margin) - Abs.Y
+    end
+    if Dx == 0 and Dy == 0 then
+        return
+    end
+
+    local Scale = ScaleOf(Object)
+    Object.Position = UDim2.new(
+        Object.Position.X.Scale,
+        Object.Position.X.Offset + Dx / Scale,
+        Object.Position.Y.Scale,
+        Object.Position.Y.Offset + Dy / Scale
+    )
+end
+
 local function MakeDraggable(Object, Handle)
     Handle = Handle or Object
     local Dragging = false
+    local Pending = false
+    local DragInput
     local StartMouse, StartPos
 
+    -- InputObject has no Target member. A TextBox that took this press shows up as
+    -- the focused TextBox instead, but focus may land a moment after InputBegan,
+    -- so the check runs again when the pointer first moves.
+    local function TypingInside()
+        local Focused = UserInputService:GetFocusedTextBox()
+        return Focused ~= nil and Focused:IsDescendantOf(Object)
+    end
+
     Handle.InputBegan:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-            Dragging = true
-            StartMouse = UserInputService:GetMouseLocation()
-            StartPos = Object.Position
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
         end
+        if TypingInside() then
+            return
+        end
+        Pending = true
+        DragInput = Input.UserInputType == Enum.UserInputType.Touch and Input or nil
+        StartMouse = ScreenPoint(Input)
+        StartPos = Object.Position
     end)
 
     Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
+        -- A second finger must not take over a drag owned by another touch.
+        if DragInput and Input.UserInputType == Enum.UserInputType.Touch and Input ~= DragInput then
+            return
+        end
+        if Pending and not Dragging then
+            if TypingInside() then
+                Pending = false
+                DragInput = nil
+                return
+            end
+            Dragging = true
+            Pending = false
+        end
         if not Dragging then
             return
         end
         if Input.UserInputType ~= Enum.UserInputType.MouseMovement and Input.UserInputType ~= Enum.UserInputType.Touch then
             return
         end
-        local Delta = UserInputService:GetMouseLocation() - StartMouse
+        local Delta = (ScreenPoint(Input) - StartMouse) / ScaleOf(Object)
         Object.Position = UDim2.new(
             StartPos.X.Scale,
             StartPos.X.Offset + Delta.X,
             StartPos.Y.Scale,
             StartPos.Y.Offset + Delta.Y
         )
+        KeepOnScreen(Object)
     end))
 
     Library:GiveSignal(UserInputService.InputEnded:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-            Dragging = false
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
         end
+        -- Only the touch that started the drag may end it.
+        if DragInput and Input.UserInputType == Enum.UserInputType.Touch and Input ~= DragInput then
+            return
+        end
+        Dragging = false
+        Pending = false
+        DragInput = nil
     end))
 end
 
@@ -819,76 +960,124 @@ end
 
 local Held = {}
 
-UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-    if GameProcessed then
+local function BindKeyInput()
+    if Library.KeyInputBound then
         return
     end
-    local Name = Input.KeyCode.Name
-    if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-        Name = "MB1"
-    elseif Input.UserInputType == Enum.UserInputType.MouseButton2 then
-        Name = "MB2"
-    elseif Input.UserInputType == Enum.UserInputType.MouseButton3 then
-        Name = "MB3"
-    elseif Input.UserInputType ~= Enum.UserInputType.Keyboard then
-        return
-    end
+    Library.KeyInputBound = true
 
-    Held[Name] = true
+    Library:GiveSignal(UserInputService.InputBegan:Connect(function(Input, GameProcessed)
+        if GameProcessed or Library.Unloaded then
+            return
+        end
+        local Name = Input.KeyCode.Name
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            Name = "MB1"
+        elseif Input.UserInputType == Enum.UserInputType.MouseButton2 then
+            Name = "MB2"
+        elseif Input.UserInputType == Enum.UserInputType.MouseButton3 then
+            Name = "MB3"
+        elseif Input.UserInputType ~= Enum.UserInputType.Keyboard then
+            return
+        end
 
-    if Library.MenuKey and Name == Library.MenuKey and not Library.KeyPickerListening then
-        Library:SetWindowVisible(not Library.WindowVisible)
-    end
+        Held[Name] = true
 
-    for _, Option in Library.Options do
-        if
-            Option.Type == "KeyPicker"
-            and Option.Value == Name
-            and not Option.Disabled
-            and (
-                Option.EnabledOption == nil
-                or Option.EnabledOption.Value == true
-                or Option.Mode == "Toggle"
-            )
-        then
-            if Option.Mode == "Hold" then
-                Option.Held = true
-                SafeCallback(Option.Callback, true)
-            elseif Option.Mode == "Toggle" then
-                Option.Toggled = not Option.Toggled
-                SafeCallback(Option.Callback, Option.Toggled)
-            else
-                SafeCallback(Option.Callback, true)
+        if Library.MenuKey and Name == Library.MenuKey and not Library.KeyPickerListening then
+            Library:SetWindowVisible(not Library.WindowVisible)
+            return
+        end
+
+        -- A key being captured for a rebind must not also trigger the feature.
+        if Library.KeyPickerListening then
+            return
+        end
+
+        for _, Option in Library.Options do
+            if
+                Option.Type == "KeyPicker"
+                and Option.Value == Name
+                and not Option.Disabled
+                and (
+                    Option.EnabledOption == nil
+                    or Option.EnabledOption.Value == true
+                    or Option.Mode == "Toggle"
+                )
+            then
+                if Option.Mode == "Hold" then
+                    Option.Held = true
+                    SafeCallback(Option.Callback, true)
+                elseif Option.Mode == "Toggle" then
+                    Option.Toggled = not Option.Toggled
+                    SafeCallback(Option.Callback, Option.Toggled)
+                else
+                    SafeCallback(Option.Callback, true)
+                end
             end
         end
-    end
-end)
+    end))
 
-UserInputService.InputEnded:Connect(function(Input)
-    local Name = Input.KeyCode.Name
-    if Input.UserInputType == Enum.UserInputType.MouseButton1 then
-        Name = "MB1"
-    elseif Input.UserInputType == Enum.UserInputType.MouseButton2 then
-        Name = "MB2"
-    elseif Input.UserInputType == Enum.UserInputType.MouseButton3 then
-        Name = "MB3"
-    elseif Input.UserInputType ~= Enum.UserInputType.Keyboard then
-        return
-    end
-
-    Held[Name] = nil
-
-    for _, Option in Library.Options do
-        if Option.Type == "KeyPicker" and Option.Value == Name and Option.Mode == "Hold" then
-            Option.Held = false
-            SafeCallback(Option.Callback, false)
+    Library:GiveSignal(UserInputService.InputEnded:Connect(function(Input)
+        if Library.Unloaded then
+            return
         end
-    end
-end)
+        local Name = Input.KeyCode.Name
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+            Name = "MB1"
+        elseif Input.UserInputType == Enum.UserInputType.MouseButton2 then
+            Name = "MB2"
+        elseif Input.UserInputType == Enum.UserInputType.MouseButton3 then
+            Name = "MB3"
+        elseif Input.UserInputType ~= Enum.UserInputType.Keyboard then
+            return
+        end
+
+        Held[Name] = nil
+
+        if Library.KeyPickerListening then
+            return
+        end
+
+        for _, Option in Library.Options do
+            if
+                Option.Type == "KeyPicker"
+                and Option.Value == Name
+                and Option.Mode == "Hold"
+                and Option.Held == true
+                and not Option.Disabled
+                and (Option.EnabledOption == nil or Option.EnabledOption.Value == true)
+            then
+                Option.Held = false
+                SafeCallback(Option.Callback, false)
+            end
+        end
+    end))
+end
+
+BindKeyInput()
 
 --// element factories \\--
 
 local ElementFactory = {}
+
+-- Removes a destroyed element from its registry and its groupbox, so config
+-- saves stop serializing dead widgets and search stops listing them.
+local function UnregisterElement(Api, Box, Registry, Idx)
+    if Registry and Idx ~= nil and Registry[Idx] == Api then
+        Registry[Idx] = nil
+    end
+    if Box and Box.Elements then
+        local Position = table.find(Box.Elements, Api)
+        if Position then
+            table.remove(Box.Elements, Position)
+        end
+    end
+    for Instance in Library.Registry do
+        if Instance.Parent == nil then
+            Library.Registry[Instance] = nil
+        end
+    end
+end
 
 function ElementFactory.Label(Box, TextValue, Wrapped, Tooltip)
     local Holder = New("Frame", {
@@ -929,15 +1118,25 @@ function ElementFactory.Label(Box, TextValue, Wrapped, Tooltip)
     end
 
     function Api:Destroy()
+        for _, Addon in Api.Addons do
+            if Addon.Destroy then
+                Addon:Destroy()
+            end
+        end
         Holder:Destroy()
+        UnregisterElement(Api, Box)
     end
 
     function Api:AddKeyPicker(Idx, Info)
-        return ElementFactory.KeyPicker(Box, Api, Idx, Info)
+        local Picker = ElementFactory.KeyPicker(Box, Api, Idx, Info)
+        table.insert(Api.Addons, Picker)
+        return Picker
     end
 
     function Api:AddColorPicker(Idx, Info)
-        return ElementFactory.ColorPicker(Box, Api, Idx, Info)
+        local Picker = ElementFactory.ColorPicker(Box, Api, Idx, Info)
+        table.insert(Api.Addons, Picker)
+        return Picker
     end
 
     AttachTooltip(Holder, Api, { Tooltip = Tooltip })
@@ -968,6 +1167,7 @@ function ElementFactory.Divider(Box)
     end
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box)
     end
 
     Api.Holder.LayoutOrder = #Box.Elements + 1
@@ -976,6 +1176,7 @@ function ElementFactory.Divider(Box)
 end
 
 local function RowBase(Box, Height, Panel)
+    Height = TouchRow(Height)
     local Holder = New("TextButton", {
         AutoButtonColor = false,
         BackgroundColor3 = Panel and S.MainColor or S.BackgroundColor,
@@ -1045,6 +1246,7 @@ function ElementFactory.Button(Box, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box)
     end
 
     AttachTooltip(Holder, Api, Info)
@@ -1148,6 +1350,7 @@ function ElementFactory.Toggle(Box, Idx, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Toggles, Idx)
     end
 
     Holder.MouseButton1Click:Connect(function()
@@ -1158,6 +1361,9 @@ function ElementFactory.Toggle(Box, Idx, Info)
     end)
 
     AttachTooltip(Holder, Api, Info)
+    if Api.Disabled then
+        Api:SetDisabled(true)
+    end
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1266,6 +1472,7 @@ function ElementFactory.Checkbox(Box, Idx, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Toggles, Idx)
     end
 
     Holder.MouseButton1Click:Connect(function()
@@ -1276,6 +1483,9 @@ function ElementFactory.Checkbox(Box, Idx, Info)
     end)
 
     AttachTooltip(Holder, Api, Info)
+    if Api.Disabled then
+        Api:SetDisabled(true)
+    end
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1284,9 +1494,10 @@ function ElementFactory.Checkbox(Box, Idx, Info)
 end
 
 function ElementFactory.Slider(Box, Idx, Info)
+    local TrackY = Library.IsMobile and 30 or 26
     local Holder = New("Frame", {
         BackgroundTransparency = 1,
-        Size = UDim2.new(1, 0, 0, 46),
+        Size = UDim2.new(1, 0, 0, Library.IsMobile and 56 or 46),
         Parent = Box.Container,
     })
     Pad(Holder, 4, 4, 4, 4)
@@ -1312,7 +1523,7 @@ function ElementFactory.Slider(Box, Idx, Info)
         AutoButtonColor = false,
         AnchorPoint = Vector2.new(0, 0.5),
         BackgroundColor3 = S.OutlineColor,
-        Position = UDim2.new(0, 0, 0, 26),
+        Position = UDim2.new(0, 0, 0, TrackY),
         Size = UDim2.new(1, 0, 0, 4),
         Text = "",
         Parent = Holder,
@@ -1344,14 +1555,23 @@ function ElementFactory.Slider(Box, Idx, Info)
         Parent = Knob,
     })
 
+    local MinValue = tonumber(Info.Min) or 0
+    local MaxValue = tonumber(Info.Max) or 100
+    if MaxValue < MinValue then
+        MinValue, MaxValue = MaxValue, MinValue
+    end
+    local DefaultValue = tonumber(Info.Default) or MinValue
+
     local Api = {
         Type = "Slider",
         Holder = Holder,
         TextLabel = Label,
-        Value = tonumber(Info.Default) or tonumber(Info.Min) or 0,
-        Default = tonumber(Info.Default) or tonumber(Info.Min) or 0,
-        Min = tonumber(Info.Min) or 0,
-        Max = tonumber(Info.Max) or 100,
+        -- Exposed so callers and tests can measure the real track instead of guessing.
+        Track = Track,
+        Value = math.clamp(DefaultValue, MinValue, MaxValue),
+        Default = math.clamp(DefaultValue, MinValue, MaxValue),
+        Min = MinValue,
+        Max = MaxValue,
         Rounding = tonumber(Info.Rounding) or 0,
         Prefix = Info.Prefix or "",
         Suffix = Info.Suffix or "",
@@ -1364,7 +1584,11 @@ function ElementFactory.Slider(Box, Idx, Info)
 
     local function Round(Value)
         local Mult = 10 ^ Api.Rounding
-        return math.floor(Value * Mult + 0.5) / Mult
+        local Scaled = Value * Mult
+        if Scaled >= 0 then
+            return math.floor(Scaled + 0.5) / Mult
+        end
+        return math.ceil(Scaled - 0.5) / Mult
     end
 
     function Api:Display()
@@ -1401,6 +1625,8 @@ function ElementFactory.Slider(Box, Idx, Info)
     function Api:SetDisabled(Disabled)
         Api.Disabled = Disabled == true
         Label.TextTransparency = Api.Disabled and 0.6 or 0
+        Track.Active = not Api.Disabled
+        Track.BackgroundTransparency = Api.Disabled and 0.6 or 0
     end
 
     function Api:SetVisible(Visible)
@@ -1415,6 +1641,7 @@ function ElementFactory.Slider(Box, Idx, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Options, Idx)
     end
 
     local function FromX(X)
@@ -1423,12 +1650,31 @@ function ElementFactory.Slider(Box, Idx, Info)
     end
 
     local Dragging = false
-    Track.InputBegan:Connect(function(Input)
+    local DragInput
+    -- The visible track is 4px tall. A finger needs a real hit box, so touch
+    -- devices get a transparent 40px strip over it (Library.Touch.Row); the desktop
+    -- path keeps using the track itself.
+    local TouchTarget = Track
+    if Library.IsMobile then
+        TouchTarget = New("TextButton", {
+            AutoButtonColor = false,
+            BackgroundTransparency = 1,
+            AnchorPoint = Vector2.new(0, 0.5),
+            Position = UDim2.new(0, 0, 0, TrackY),
+            Size = UDim2.new(1, 0, 0, TOUCH.Row),
+            Text = "",
+            ZIndex = 4,
+            Parent = Holder,
+        })
+    end
+
+    TouchTarget.InputBegan:Connect(function(Input)
         if Api.Disabled then
             return
         end
         if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
             Dragging = true
+            DragInput = Input.UserInputType == Enum.UserInputType.Touch and Input or nil
             FromX(Input.Position.X)
         end
     end)
@@ -1436,17 +1682,28 @@ function ElementFactory.Slider(Box, Idx, Info)
         if not Dragging then
             return
         end
+        if DragInput and Input.UserInputType == Enum.UserInputType.Touch and Input ~= DragInput then
+            return
+        end
         if Input.UserInputType == Enum.UserInputType.MouseMovement or Input.UserInputType == Enum.UserInputType.Touch then
             FromX(Input.Position.X)
         end
     end))
     Library:GiveSignal(UserInputService.InputEnded:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
-            Dragging = false
+        if Input.UserInputType ~= Enum.UserInputType.MouseButton1 and Input.UserInputType ~= Enum.UserInputType.Touch then
+            return
         end
+        if DragInput and Input.UserInputType == Enum.UserInputType.Touch and Input ~= DragInput then
+            return
+        end
+        Dragging = false
+        DragInput = nil
     end))
 
     AttachTooltip(Holder, Api, Info)
+    if Api.Disabled then
+        Api:SetDisabled(true)
+    end
     Api:Display()
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
@@ -1472,7 +1729,7 @@ function ElementFactory.Input(Box, Idx, Info)
         PlaceholderColor3 = S.MutedColor,
         PlaceholderText = tostring(Info.Placeholder or ""),
         Position = UDim2.new(1, 0, 0.5, 0),
-        Size = UDim2.fromOffset(108, 22),
+        Size = UDim2.fromOffset(108, TouchRow(22)),
         Text = tostring(Info.Default or ""),
         TextColor3 = S.FontColor,
         TextSize = Library:ScaleText(10),
@@ -1500,16 +1757,23 @@ function ElementFactory.Input(Box, Idx, Info)
         UserVisible = Info.Visible ~= false,
     }
 
-    local function Commit(Value)
+    local Updating = false
+
+    local function Commit(Value, WithChanged)
         if Api.Numeric then
             Value = tostring(tonumber(Value) or 0)
         end
         Api.Value = Value
+        if TextBox.Text ~= Value then
+            Updating = true
+            TextBox.Text = Value
+            Updating = false
+        end
         SafeCallback(Api.Callback, Value)
-        SafeCallback(Api.Changed, Value)
+        if WithChanged ~= false then
+            SafeCallback(Api.Changed, Value)
+        end
     end
-
-    local Updating = false
 
     function Api:SetValue(Value, Silent)
         Updating = true
@@ -1533,6 +1797,7 @@ function ElementFactory.Input(Box, Idx, Info)
         Api.Disabled = Disabled == true
         TextBox.Active = not Api.Disabled
         Label.TextTransparency = Api.Disabled and 0.6 or 0
+        TextBox.TextTransparency = Api.Disabled and 0.6 or 0
     end
 
     function Api:SetVisible(Visible)
@@ -1547,11 +1812,12 @@ function ElementFactory.Input(Box, Idx, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Options, Idx)
     end
 
     TextBox.FocusLost:Connect(function()
         Api.Value = TextBox.Text
-        Commit(TextBox.Text)
+        Commit(TextBox.Text, Api.Finished)
     end)
 
     if not Api.Finished then
@@ -1565,6 +1831,9 @@ function ElementFactory.Input(Box, Idx, Info)
     end
 
     AttachTooltip(Holder, Api, Info)
+    if Api.Disabled then
+        Api:SetDisabled(true)
+    end
     Api.Holder.LayoutOrder = #Box.Elements + 1
     table.insert(Box.Elements, Api)
     Library.Options[Idx] = Api
@@ -1586,7 +1855,7 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = S.BackgroundColor,
         Position = UDim2.new(1, 0, 0.5, 0),
-        Size = UDim2.fromOffset(88, 22),
+        Size = UDim2.fromOffset(88, TouchRow(22)),
         Text = "",
         Parent = Holder,
     })
@@ -1628,15 +1897,28 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         Options = {},
     }
 
-    if Api.Multi and typeof(Api.Value) ~= "table" then
-        Api.Value = {}
-        if Info.Default ~= nil then
-            if typeof(Info.Default) == "table" then
-                Api.Value = Info.Default
-            else
-                Api.Value[Info.Default] = true
+    local function CopySet(Source, Filter)
+        local Result = {}
+        if typeof(Source) ~= "table" then
+            if Source ~= nil and (Filter == nil or Filter[Source]) then
+                Result[Source] = true
+            end
+            return Result
+        end
+        for Key, Value in Source do
+            if typeof(Key) == "number" then
+                if typeof(Value) == "string" and (Filter == nil or Filter[Value]) then
+                    Result[Value] = true
+                end
+            elseif Value == true and (Filter == nil or Filter[Key]) then
+                Result[Key] = true
             end
         end
+        return Result
+    end
+
+    if Api.Multi then
+        Api.Value = CopySet(Api.Value)
     end
 
     local function DisplayValue()
@@ -1664,13 +1946,26 @@ function ElementFactory.Dropdown(Box, Idx, Info)
 
         local Position = Select.AbsolutePosition - PopupLayer.AbsolutePosition
         local Width = math.max(120, Select.AbsoluteSize.X)
-        local RowHeight = 24
+        -- 24px rows are a 13px tap target on a phone; touch rows are 40.
+        local RowHeight = Library.IsMobile and (TOUCH.Row + 2) or 24
         local MaxRows = math.clamp(#Api.Options, 1, 8)
+
+        local PopupHeight = MaxRows * RowHeight + 8
+        local LayerSize = PopupLayer.AbsoluteSize
+        local PopupX = math.clamp(
+            Position.X + Select.AbsoluteSize.X - Width,
+            8,
+            math.max(8, LayerSize.X - Width - 8)
+        )
+        local PopupY = Position.Y + Select.AbsoluteSize.Y + 4
+        if PopupY + PopupHeight > LayerSize.Y - 8 then
+            PopupY = math.max(8, Position.Y - PopupHeight - 4)
+        end
 
         local Popup = New("Frame", {
             BackgroundColor3 = S.MainColor,
-            Position = UDim2.fromOffset(Position.X + Select.AbsoluteSize.X - Width, Position.Y + Select.AbsoluteSize.Y + 4),
-            Size = UDim2.fromOffset(Width, MaxRows * RowHeight + 8),
+            Position = UDim2.fromOffset(PopupX, PopupY),
+            Size = UDim2.fromOffset(Width, PopupHeight),
             ZIndex = 2,
             Parent = PopupLayer,
         })
@@ -1718,6 +2013,7 @@ function ElementFactory.Dropdown(Box, Idx, Info)
                 Entry:Refresh()
             end
         end
+        Api.RefreshEntries = RefreshEntries
 
         for _, Option in Api.Options do
             local Entry = New("TextButton", {
@@ -1784,22 +2080,26 @@ function ElementFactory.Dropdown(Box, Idx, Info)
         end
 
         ActivePopup = Popup
+        Api.Popup = Popup
     end
 
     function Api:SetValue(Value, Silent)
         if Api.Multi then
-            if typeof(Value) == "table" then
-                Api.Value = Value
-            else
-                Api.Value = {}
-                if Value ~= nil then
-                    Api.Value[Value] = true
-                end
+            local Filter = {}
+            for _, Option in Api.Options do
+                Filter[Option] = true
             end
+            Api.Value = CopySet(Value, Filter)
         else
+            if typeof(Value) == "number" then
+                Value = Api.Options[Value] or Value
+            end
             Api.Value = Value
         end
         DisplayValue()
+        if Api.RefreshEntries then
+            Api.RefreshEntries()
+        end
         if not Silent then
             SafeCallback(Api.Callback, Api.Value)
             SafeCallback(Api.Changed, Api.Value)
@@ -1832,6 +2132,12 @@ function ElementFactory.Dropdown(Box, Idx, Info)
 
     function Api:Destroy()
         Holder:Destroy()
+        if Api.Popup and ActivePopup == Api.Popup then
+            Library:ClosePopup()
+        end
+        Api.RefreshEntries = nil
+        Api.Popup = nil
+        UnregisterElement(Api, Box, Library.Options, Idx)
     end
 
     function Api:Refresh(Values, KeepValue)
@@ -1858,6 +2164,10 @@ function ElementFactory.Dropdown(Box, Idx, Info)
 
     AttachTooltip(Holder, Api, Info)
     Api:Refresh(Api.Values, true)
+    if not Api.Multi and typeof(Api.Value) == "number" then
+        -- Numeric defaults are option indices, not literal values.
+        Api.Value = Api.Options[Api.Value] or Api.Value
+    end
     Select.MouseButton1Click:Connect(OpenPopup)
     DisplayValue()
 
@@ -1877,7 +2187,7 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
     Holder.BackgroundColor3 = S.MainColor
     Holder.BackgroundTransparency = 0
     Holder.AutomaticSize = Enum.AutomaticSize.None
-    Holder.Size = UDim2.new(1, 0, 0, 30)
+    Holder.Size = UDim2.new(1, 0, 0, TouchRow(30))
     Corner(Holder, 3)
     Bind(Holder, { BackgroundColor3 = "MainColor" })
     Pad(Holder, 8, 8, 0, 0)
@@ -1893,7 +2203,7 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = S.BackgroundColor,
         Position = UDim2.new(1, 0, 0.5, 0),
-        Size = UDim2.fromOffset(52, 22),
+        Size = UDim2.fromOffset(52, Library.IsMobile and 30 or 22),
         Text = "",
         Parent = Holder,
     })
@@ -1927,9 +2237,75 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
 
     local Listening = false
 
+    -- Desktop cycles the mode with a right-click. Touch devices have no right
+    -- click, so they get a chip next to the key that shows and cycles the mode.
+    local Modes = { "Toggle", "Hold", "Always" }
+    local ModeChip, ModeLabel
+    if Library.IsMobile then
+        ModeChip = New("TextButton", {
+            AutoButtonColor = false,
+            AnchorPoint = Vector2.new(1, 0.5),
+            BackgroundColor3 = S.BackgroundColor,
+            Position = UDim2.new(1, -56, 0.5, 0),
+            Size = UDim2.fromOffset(40, 30),
+            Text = "",
+            Parent = Holder,
+        })
+        Corner(ModeChip, 3)
+        Stroke(ModeChip, S.OutlineColor)
+        Bind(ModeChip, { BackgroundColor3 = "BackgroundColor" })
+        ModeLabel = Text(ModeChip, {
+            Size = UDim2.fromScale(1, 1),
+            Text = tostring(Api.Mode or "Toggle"),
+            TextSize = 9,
+            TextColor3 = S.MutedColor,
+            TextXAlignment = Enum.TextXAlignment.Center,
+        })
+        Bind(ModeLabel, { TextColor3 = "MutedColor" })
+
+        local ChipWidth = 40
+        local function LayoutChip()
+            local Offset = KeyButton.Position.X.Offset + KeyButton.Size.X.Offset + 4
+            ModeChip.Position = UDim2.new(1, -Offset, 0.5, 0)
+            LabelApi.TextLabel.Size = UDim2.new(1, -(Offset + ChipWidth + 4), 1, 0)
+            LabelApi.TextLabel.TextTruncate = Enum.TextTruncate.AtEnd
+        end
+        KeyButton:GetPropertyChangedSignal("Position"):Connect(LayoutChip)
+        KeyButton:GetPropertyChangedSignal("Size"):Connect(LayoutChip)
+        LayoutChip()
+
+        Api.ModeChip = ModeChip
+        Api.LayoutChip = LayoutChip
+
+        AttachTooltip(ModeChip, Api, { Tooltip = "Key mode. Tap to cycle Toggle, Hold, Always." })
+    end
+
+    local function CycleMode()
+        local Index = table.find(Modes, Api.Mode) or 1
+        Api:SetMode(Modes[(Index % #Modes) + 1])
+    end
+
+    if ModeChip then
+        ModeChip.MouseButton1Click:Connect(function()
+            if Api.Disabled then
+                return
+            end
+            CycleMode()
+        end)
+    end
+
     local function Display()
         KeyLabel.Text = Listening and "..." or tostring(Api.Value or "None")
+        if ModeLabel then
+            ModeLabel.Text = tostring(Api.Mode or "Toggle")
+        end
         KeyStroke.Color = if Listening then S.AccentColor else S.OutlineColor
+        if Api.KeybindRowLabel then
+            Api.KeybindRowLabel.Text = string.format("%s  [%s]", Api.TextLabel.Text, Api.Value)
+        end
+        if Api.KeybindRowKey then
+            Api.KeybindRowKey.Text = tostring(Api.Mode or "")
+        end
     end
 
     function Api:SetValue(Value, Silent)
@@ -1957,31 +2333,88 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
 
     function Api:SetMode(Mode)
         Api.Mode = Mode
+        Api.Toggled = false
+        Api.Held = false
+        Display()
         SafeCallback(Api.Changed, Api.Value)
     end
 
     function Api:SetVisible(Visible)
         Api.UserVisible = Visible ~= false
         Holder.Visible = Api.UserVisible
+        if Api.KeybindRow then
+            Api.KeybindRow.Visible = Api.UserVisible
+        end
     end
 
     function Api:SetDisabled(Disabled)
         Api.Disabled = Disabled == true
         KeyStroke.Transparency = Api.Disabled and 0.6 or 0
+        KeyButton.Active = not Api.Disabled
+        KeyLabel.TextTransparency = Api.Disabled and 0.6 or 0
+        if ModeChip then
+            ModeChip.Active = not Api.Disabled
+            ModeLabel.TextTransparency = Api.Disabled and 0.6 or 0
+        end
+        if Api.Disabled then
+            Api:CancelListening()
+            -- A disabled row must not stay latched in the held state.
+            if Api.Held then
+                Api.Held = false
+                SafeCallback(Api.Callback, false)
+            end
+        end
+    end
+
+    function Api:CancelListening()
+        Listening = false
+        Library.KeyPickerListening = false
+        if Api.ListenConnection then
+            Api.ListenConnection:Disconnect()
+            Api.ListenConnection = nil
+        end
+        Display()
     end
 
     function Api:Destroy()
+        Api:CancelListening()
+        if Api.KeybindRow then
+            Api.KeybindRow:Destroy()
+            Api.KeybindRow = nil
+        end
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Options, Idx)
     end
 
     KeyButton.MouseButton1Click:Connect(function()
+        if Api.Disabled then
+            return
+        end
+        if Listening then
+            Api:CancelListening()
+            return
+        end
+
         Listening = true
         Library.KeyPickerListening = true
         Display()
 
-        local Connection
-        Connection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
-            if GameProcessed then
+        -- Touching the row cannot pick a key on its own; say what the tap does and
+        -- how to get out, once per session.
+        if Library.IsMobile and not Library.TouchBindHintShown then
+            Library.TouchBindHintShown = true
+            Library:Notify({
+                Title = "Key bind",
+                Description = "Tap the key button again to cancel. Choosing a new key needs a physical keyboard.",
+                Time = 5,
+            })
+        end
+
+        Api.ListenConnection = UserInputService.InputBegan:Connect(function(Input, GameProcessed)
+            -- Escape is consumed by CoreGui (it opens the Roblox menu), so it reaches
+            -- this listener as GameProcessed. It must still be able to cancel a capture.
+            local IsCancelKey = Input.KeyCode == Enum.KeyCode.Escape or Input.KeyCode == Enum.KeyCode.Backspace
+            if GameProcessed and not IsCancelKey then
                 return
             end
             local Name = Input.KeyCode.Name
@@ -1994,20 +2427,28 @@ function ElementFactory.KeyPicker(Box, LabelApi, Idx, Info)
             elseif Input.UserInputType ~= Enum.UserInputType.Keyboard then
                 return
             end
+
+            local Cancelled = IsCancelKey
+            if Api.ListenConnection then
+                Api.ListenConnection:Disconnect()
+                Api.ListenConnection = nil
+            end
             Listening = false
             Library.KeyPickerListening = false
-            Connection:Disconnect()
+
+            if Cancelled then
+                Display()
+                return
+            end
             Api:SetValue(Name)
         end)
     end)
 
     KeyButton.MouseButton2Click:Connect(function()
-        local Modes = { "Toggle", "Hold", "Always" }
-        local Index = table.find(Modes, Api.Mode) or 1
-        Api.Mode = Modes[(Index % #Modes) + 1]
-        Api.Toggled = false
-        Api.Held = false
-        SafeCallback(Api.Changed, Api.Value)
+        if Api.Disabled then
+            return
+        end
+        CycleMode()
     end)
 
     if Info.Tooltip ~= nil or Info.DisabledTooltip ~= nil then
@@ -2055,8 +2496,13 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
     local Api
 
     KeyApi.KeyButton.Position = UDim2.new(1, -42, 0.5, 0)
-    KeyApi.KeyButton.Size = UDim2.fromOffset(48, 22)
+    KeyApi.KeyButton.Size = UDim2.fromOffset(48, Library.IsMobile and 30 or 22)
     KeyApi.TextLabel.Size = UDim2.new(1, -102, 1, 0)
+    if KeyApi.LayoutChip then
+        -- The layout signal ran before this override; re-apply so the mobile mode
+        -- chip does not sit on top of the label.
+        KeyApi.LayoutChip()
+    end
 
     local KeySetValue = KeyApi.SetValue
     function KeyApi:SetValue(Value, Silent)
@@ -2192,7 +2638,9 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
         Type = "KeyToggle",
         Holder = KeyApi.Holder,
         TextLabel = KeyApi.TextLabel,
+        Label = Label,
         KeyButton = KeyApi.KeyButton,
+        ModeChip = KeyApi.ModeChip,
         Switch = Switch,
         Knob = Knob,
         Key = KeyApi,
@@ -2257,15 +2705,35 @@ function ElementFactory.KeyToggle(Box, KeyIdx, ToggleIdx, Info)
     end
 
     function Api:Destroy()
-        KeyApi:Destroy()
+        -- The key row lives in two registries owned by the inner KeyPicker and by
+        -- ToggleApi, so destroying the wrapper has to clear those too; otherwise a
+        -- destroyed row keeps being written into configs and shown in the keybind menu.
+        pcall(KeyApi.CancelListening, KeyApi)
+        if KeyApi.KeybindRow then
+            KeyApi.KeybindRow:Destroy()
+            KeyApi.KeybindRow = nil
+        end
+        if Library.Options[KeyIdx] == KeyApi then
+            Library.Options[KeyIdx] = nil
+        end
+        if Library.Toggles[ToggleIdx] == ToggleApi then
+            Library.Toggles[ToggleIdx] = nil
+        end
+        ToggleApi:Destroy()
+        Label:Destroy()
+        UnregisterElement(Api, Box, Library.Toggles, ToggleIdx)
     end
 
-    AttachTooltip(KeyApi.Holder, Api, {
+    -- Switch owns the toggle tooltip; the key button keeps the keybind one.
+    AttachTooltip(Switch, Api, {
         Tooltip = Info.ToggleTooltip or Info.Tooltip,
         DisabledTooltip = Info.ToggleDisabledTooltip or Info.DisabledTooltip,
     })
 
     ToggleApi:Display()
+    if ToggleApi.Disabled then
+        ToggleApi:SetDisabled(true)
+    end
     Library.Toggles[ToggleIdx] = ToggleApi
     return Api
 end
@@ -2280,7 +2748,7 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
     Holder.BackgroundColor3 = S.MainColor
     Holder.BackgroundTransparency = 0
     Holder.AutomaticSize = Enum.AutomaticSize.None
-    Holder.Size = UDim2.new(1, 0, 0, 30)
+    Holder.Size = UDim2.new(1, 0, 0, TouchRow(30))
     Corner(Holder, 3)
     Bind(Holder, { BackgroundColor3 = "MainColor" })
     Pad(Holder, 8, 8, 0, 0)
@@ -2296,7 +2764,7 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = Info.Default or Color3.new(1, 1, 1),
         Position = UDim2.new(1, 0, 0.5, 0),
-        Size = UDim2.fromOffset(22, 22),
+        Size = UDim2.fromOffset(TouchRow(22), TouchRow(22)),
         Text = "",
         Parent = Holder,
     })
@@ -2341,17 +2809,25 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
     end
 
     local function OpenPopup()
+        if Api.Disabled then
+            return
+        end
         Library:ClosePopup()
         PopupLayer.Visible = true
 
         local Position = Swatch.AbsolutePosition - PopupLayer.AbsolutePosition
+        local LayerSize = PopupLayer.AbsoluteSize
+        local PanelWidth, PanelHeight = 190, 190
+        local PanelX = math.clamp(Position.X - 150, 8, math.max(8, LayerSize.X - PanelWidth - 8))
+        local PanelY = Position.Y + Swatch.AbsoluteSize.Y + 6
+        if PanelY + PanelHeight > LayerSize.Y - 8 then
+            PanelY = math.max(8, Position.Y - PanelHeight - 6)
+        end
+
         local Panel = New("Frame", {
             BackgroundColor3 = S.MainColor,
-            Position = UDim2.fromOffset(
-                math.clamp(Position.X - 150, 8, PopupLayer.AbsoluteSize.X - 200),
-                Position.Y + Swatch.AbsoluteSize.Y + 6
-            ),
-            Size = UDim2.fromOffset(190, 190),
+            Position = UDim2.fromOffset(PanelX, PanelY),
+            Size = UDim2.fromOffset(PanelWidth, PanelHeight),
             ZIndex = 2,
             Parent = PopupLayer,
         })
@@ -2485,6 +2961,8 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
 
         local DraggingSquare = false
         local DraggingHue = false
+        local DragInput
+        local DragChanged, DragEnded
 
         local function UpdateSquare(Input)
             local X = math.clamp((Input.Position.X - Square.AbsolutePosition.X) / Square.AbsoluteSize.X, 0, 1)
@@ -2499,32 +2977,64 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
             Apply(true)
         end
 
+        local function StopDrag()
+            DraggingSquare = false
+            DraggingHue = false
+            DragInput = nil
+            if DragChanged then
+                DragChanged:Disconnect()
+                DragChanged = nil
+            end
+            if DragEnded then
+                DragEnded:Disconnect()
+                DragEnded = nil
+            end
+        end
+
+        local function StartDrag(Input)
+            StopDrag()
+            DragInput = Input.UserInputType == Enum.UserInputType.Touch and Input or nil
+            DragChanged = UserInputService.InputChanged:Connect(function(Changed)
+                if Changed.UserInputType ~= Enum.UserInputType.MouseMovement and Changed.UserInputType ~= Enum.UserInputType.Touch then
+                    return
+                end
+                if DragInput and Changed.UserInputType == Enum.UserInputType.Touch and Changed ~= DragInput then
+                    return
+                end
+                if DraggingSquare then
+                    UpdateSquare(Changed)
+                elseif DraggingHue then
+                    UpdateHue(Changed)
+                end
+            end)
+            -- Only a pointer release ends a colour drag. A key release used to stop it.
+            DragEnded = UserInputService.InputEnded:Connect(function(Ended)
+                if Ended.UserInputType ~= Enum.UserInputType.MouseButton1 and Ended.UserInputType ~= Enum.UserInputType.Touch then
+                    return
+                end
+                if DragInput and Ended.UserInputType == Enum.UserInputType.Touch and Ended ~= DragInput then
+                    return
+                end
+                StopDrag()
+            end)
+        end
+
         Square.InputBegan:Connect(function(Input)
             if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                 DraggingSquare = true
                 UpdateSquare(Input)
+                StartDrag(Input)
             end
         end)
         HueBar.InputBegan:Connect(function(Input)
             if Input.UserInputType == Enum.UserInputType.MouseButton1 or Input.UserInputType == Enum.UserInputType.Touch then
                 DraggingHue = true
                 UpdateHue(Input)
+                StartDrag(Input)
             end
         end)
-        Library:GiveSignal(UserInputService.InputChanged:Connect(function(Input)
-            if Input.UserInputType ~= Enum.UserInputType.MouseMovement and Input.UserInputType ~= Enum.UserInputType.Touch then
-                return
-            end
-            if DraggingSquare then
-                UpdateSquare(Input)
-            elseif DraggingHue then
-                UpdateHue(Input)
-            end
-        end))
-        Library:GiveSignal(UserInputService.InputEnded:Connect(function()
-            DraggingSquare = false
-            DraggingHue = false
-        end))
+
+        Panel.Destroying:Connect(StopDrag)
 
         HexBox.FocusLost:Connect(function()
             local Color = FromHex(HexBox.Text)
@@ -2538,11 +3048,22 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
 
         Apply(false)
         ActivePopup = Panel
+        Api.Popup = Panel
+        Api.SyncPopup = function()
+            H, Sv, Vv = Api.Value:ToHSV()
+            Apply(false)
+        end
     end
 
     function Api:SetValue(Color, Silent)
+        if typeof(Color) ~= "Color3" then
+            return
+        end
         Api.Value = Color
         Swatch.BackgroundColor3 = Color
+        if Api.SyncPopup then
+            Api.SyncPopup()
+        end
         if not Silent then
             SafeCallback(Api.Callback, Color)
             SafeCallback(Api.Changed, Color)
@@ -2567,12 +3088,19 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
     end
 
     function Api:SetDisabled(Disabled)
+        Api.Disabled = Disabled == true
         Swatch.Active = Disabled ~= true
         Swatch.BackgroundTransparency = Disabled and 0.6 or 0
     end
 
     function Api:Destroy()
+        if Api.Popup and ActivePopup == Api.Popup then
+            Library:ClosePopup()
+        end
+        Api.Popup = nil
+        Api.SyncPopup = nil
         Holder:Destroy()
+        UnregisterElement(Api, Box, Library.Options, Idx)
     end
 
     if Info.Tooltip ~= nil or Info.DisabledTooltip ~= nil then
@@ -2581,6 +3109,9 @@ function ElementFactory.ColorPicker(Box, LabelApi, Idx, Info)
         AttachTooltip(Swatch, Api, Info)
     end
     Swatch.MouseButton1Click:Connect(OpenPopup)
+    if Api.Disabled then
+        Api:SetDisabled(true)
+    end
     Library.Options[Idx] = Api
     return Api
 end
@@ -2650,8 +3181,8 @@ local function GroupboxAPI(Box)
 
     function Box:AddKeyPicker(Idx, Info)
         Info = Info or {}
-        local Label = ElementFactory.Label(Box, Info.Text or Info.Text or tostring(Idx), false)
-        return ElementFactory.KeyPicker(Box, Label, Idx, Info)
+        local Label = ElementFactory.Label(Box, Info.Text or tostring(Idx), false)
+        return Label:AddKeyPicker(Idx, Info)
     end
 
     function Box:AddKeyToggle(KeyIdx, ToggleIdx, Info)
@@ -2666,7 +3197,7 @@ local function GroupboxAPI(Box)
     function Box:AddColorPicker(Idx, Info)
         Info = Info or {}
         local Label = ElementFactory.Label(Box, Info.Text or tostring(Idx), false)
-        return ElementFactory.ColorPicker(Box, Label, Idx, Info)
+        return Label:AddColorPicker(Idx, Info)
     end
 
     function Box:AddImage(Idx, Info)
@@ -2701,6 +3232,7 @@ local function GroupboxAPI(Box)
         end
         function Api:Destroy()
             Holder:Destroy()
+            UnregisterElement(Api, Box)
         end
         AttachTooltip(Holder, Api, Info)
         Api.Holder.LayoutOrder = #Box.Elements + 1
@@ -2733,6 +3265,15 @@ local function GroupboxAPI(Box)
     end
 
     function Box:Destroy()
+        -- Elements own their registry entries. Destroying the frame alone would leave
+        -- ghosts in Options/Toggles that configs would keep serialising.
+        local Elements = table.clone(Box.Elements)
+        Box.Elements = {}
+        for _, Element in ipairs(Elements) do
+            if Element.Destroy then
+                pcall(Element.Destroy, Element)
+            end
+        end
         Box.Holder:Destroy()
     end
 
@@ -2971,15 +3512,38 @@ end
 
 --// window \\--
 
-local function ViewportScale()
+local function ViewportSize()
     local Camera = workspace.CurrentCamera
-    local Size = Camera and Camera.ViewportSize or Vector2.new(1280, 720)
-    local Scale = math.min(1, (Size.X - 48) / 720, (Size.Y - 48) / 600)
-    return math.clamp(Scale, 0.55, 1)
+    return Camera and Camera.ViewportSize or Vector2.new(1280, 720)
+end
+
+local function ViewportScale()
+    local Size = ViewportSize()
+    if Library.IsMobile then
+        -- Phones must not be scaled down: a 0.48 scale turns a 26px row into 12px.
+        -- The window is fitted to the viewport instead (see CreateWindow).
+        return 1
+    end
+    local Scale = math.min(1, (Size.X - 24) / 720, (Size.Y - 24) / 600)
+    return math.clamp(Scale, 0.4, 1)
 end
 
 function Library:CreateWindow(Info)
     Info = Info or {}
+
+    -- Re-initialisation after Unload: the GUI roots stay alive, but the global key
+    -- listeners were disconnected, so they are re-attached here exactly once.
+    if Library.Unloaded then
+        Library.Unloaded = false
+        Library.KeyInputBound = false
+        Library.RootSignalsBound = false
+        BindKeyInput()
+        BindRootSignals()
+        if Library.BindCursor then
+            Library.BindCursor()
+        end
+    end
+
     Library:ClosePopup()
 
     local Title = Info.Title or "boyfinityUI"
@@ -2990,6 +3554,18 @@ function Library:CreateWindow(Info)
     local SidebarWidth = Info.SidebarWidth or 216
     local Subtitle = Info.Subtitle ~= nil and tostring(Info.Subtitle) or ""
     local HasSubtitle = Subtitle ~= ""
+
+    -- Touch: the window is fitted to the viewport instead of being scaled down, so
+    -- rows stay at their real pixel size. Desktop keeps the design size and UIScale.
+    local Viewport = ViewportSize()
+    if Library.IsMobile then
+        Width = math.clamp(Width, TOUCH.WindowMin, math.max(TOUCH.WindowMin, Viewport.X - TOUCH.Margin * 2))
+        Height = math.clamp(Height, TOUCH.WindowMin, math.max(TOUCH.WindowMin, Viewport.Y - TOUCH.Margin * 2))
+        if Info.SidebarWidth == nil then
+            SidebarWidth = math.clamp(math.floor(Width * 0.45), TOUCH.SidebarMin, TOUCH.SidebarMax)
+        end
+    end
+    local BaseWidth, BaseHeight = Width, Height
 
     Library:SetFont(Info.Font)
     Library:SetFontSize(Info.FontSize)
@@ -3024,11 +3600,33 @@ function Library:CreateWindow(Info)
     if Camera then
         Library:GiveSignal(Camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
             Scale.Scale = ViewportScale() * Library.DPIScale
+            -- Rotation or a resize can leave the window off screen.
+            task.defer(function()
+                if Main.Parent then
+                    if Library.IsMobile then
+                        local Vp = ViewportSize()
+                        Main.Size = UDim2.fromOffset(
+                            math.clamp(BaseWidth, TOUCH.WindowMin, math.max(TOUCH.WindowMin, Vp.X - TOUCH.Margin * 2)),
+                            math.clamp(BaseHeight, TOUCH.WindowMin, math.max(TOUCH.WindowMin, Vp.Y - TOUCH.Margin * 2))
+                        )
+                    end
+                    KeepOnScreen(Main)
+                end
+            end)
         end))
     end
 
     if Info.Center ~= false then
         Main.Position = UDim2.new(0.5, -Width / 2, 0.5, -Height / 2)
+    end
+    if Library.IsMobile then
+        -- Phone windows nearly fill the viewport; the GUI inset can push the title
+        -- bar above the screen edge, so clamp once at creation.
+        task.defer(function()
+            if Main.Parent then
+                KeepOnScreen(Main)
+            end
+        end)
     end
 
     -- topbar
@@ -3073,9 +3671,37 @@ function Library:CreateWindow(Info)
         end
     end
 
+    -- Touch topbar: a drawer button before the title and a narrower search box, so
+    -- the title is not pushed under the search field on a 320px window.
+    local DrawerButton, ActiveTabLabel
+    local TitleX = 52
+    local SearchWidth = 232
+    if Library.IsMobile then
+        SearchWidth = math.clamp(math.floor(Width * 0.34), 88, 150)
+        DrawerButton = New("TextButton", {
+            AutoButtonColor = false,
+            BackgroundColor3 = S.MainColor,
+            Position = UDim2.fromOffset(46, 11),
+            Size = UDim2.fromOffset(28, 28),
+            Text = "",
+            Parent = TopBar,
+        })
+        Corner(DrawerButton, 4)
+        Stroke(DrawerButton, S.OutlineColor)
+        Bind(DrawerButton, { BackgroundColor3 = "MainColor" })
+        IconOrFallback("panel-left", DrawerButton, {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            ImageColor3 = S.MutedColor,
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromOffset(15, 15),
+        })
+        TitleX = 80
+    end
+
+    local TitleRight = Library.IsMobile and (SearchWidth + 60) or 300
     local TitleLabel = Text(TopBar, {
-        Position = UDim2.fromOffset(52, HasSubtitle and 7 or 0),
-        Size = HasSubtitle and UDim2.new(1, -300, 0, 17) or UDim2.new(1, -300, 1, 0),
+        Position = UDim2.fromOffset(TitleX, HasSubtitle and 7 or 0),
+        Size = HasSubtitle and UDim2.new(1, -TitleRight, 0, 17) or UDim2.new(1, -TitleRight, 1, 0),
         Text = Title,
         TextSize = 15,
         TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3084,8 +3710,8 @@ function Library:CreateWindow(Info)
     local SubtitleLabel
     if HasSubtitle then
         SubtitleLabel = Text(TopBar, {
-            Position = UDim2.fromOffset(52, 25),
-            Size = UDim2.new(1, -300, 0, 13),
+            Position = UDim2.fromOffset(TitleX, 25),
+            Size = UDim2.new(1, -TitleRight, 0, 13),
             Text = Subtitle,
             TextSize = 9,
             TextColor3 = S.MutedColor,
@@ -3094,11 +3720,24 @@ function Library:CreateWindow(Info)
         Bind(SubtitleLabel, { TextColor3 = "MutedColor" })
     end
 
+    if Library.IsMobile then
+        -- Shown instead of the script title while the sidebar is collapsed, so the
+        -- active tab stays visible.
+        ActiveTabLabel = Text(TopBar, {
+            Position = UDim2.fromOffset(TitleX, 0),
+            Size = UDim2.new(1, -TitleRight, 1, 0),
+            Text = "",
+            TextSize = 13,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Visible = false,
+        })
+    end
+
     local SearchFrame = New("Frame", {
         AnchorPoint = Vector2.new(1, 0.5),
         BackgroundColor3 = S.MainColor,
         Position = UDim2.new(1, -46, 0.5, 0),
-        Size = UDim2.fromOffset(232, 30),
+        Size = UDim2.fromOffset(SearchWidth, 30),
         Parent = TopBar,
     })
     Corner(SearchFrame, 4)
@@ -3198,6 +3837,38 @@ function Library:CreateWindow(Info)
         Size = UDim2.fromScale(1, 1),
         Parent = Content,
     })
+
+    -- Touch drawer: on a phone the sidebar takes 45% of the window, so it can be
+    -- collapsed to give the content the full width. Desktop keeps it expanded.
+    local SidebarExpanded = true
+    local function ApplySidebar()
+        Sidebar.Visible = SidebarExpanded
+        SidebarDivider.Visible = SidebarExpanded
+        if SidebarExpanded then
+            Content.Position = UDim2.fromOffset(SidebarWidth + 1, 49)
+            Content.Size = UDim2.new(1, -SidebarWidth - 1, 1, -69)
+        else
+            Content.Position = UDim2.fromOffset(0, 49)
+            Content.Size = UDim2.new(1, 0, 1, -69)
+        end
+        if Library.IsMobile then
+            -- The collapsed header shows the active tab instead of the script title.
+            TitleLabel.Visible = SidebarExpanded
+            if SubtitleLabel then
+                SubtitleLabel.Visible = SidebarExpanded
+            end
+            if ActiveTabLabel then
+                ActiveTabLabel.Visible = not SidebarExpanded
+            end
+        end
+    end
+
+    if DrawerButton then
+        DrawerButton.MouseButton1Click:Connect(function()
+            SidebarExpanded = not SidebarExpanded
+            ApplySidebar()
+        end)
+    end
 
     -- footer
     local FooterBar = New("Frame", {
@@ -3336,6 +4007,8 @@ function Library:CreateWindow(Info)
         SearchBox = SearchBox,
         TitleLabel = TitleLabel,
         SubtitleLabel = SubtitleLabel,
+        DrawerButton = DrawerButton,
+        ActiveTabLabel = ActiveTabLabel,
     }
     Library.Window = Window
 
@@ -3404,10 +4077,21 @@ function Library:CreateWindow(Info)
     end
 
     function Window:SetSidebarWidth(NewWidth)
+        SidebarWidth = NewWidth
         Sidebar.Size = UDim2.new(0, NewWidth, 1, -69)
         SidebarDivider.Position = UDim2.fromOffset(NewWidth, 49)
-        Content.Position = UDim2.fromOffset(NewWidth + 1, 49)
-        Content.Size = UDim2.new(1, -NewWidth - 1, 1, -69)
+        ApplySidebar()
+    end
+
+    -- Collapse or expand the tab sidebar. Additive: desktop starts expanded, exactly
+    -- as before. On touch the drawer button in the topbar toggles the same state.
+    function Window:SetSidebarVisible(Visible)
+        SidebarExpanded = Visible ~= false
+        ApplySidebar()
+    end
+
+    function Window:IsSidebarVisible()
+        return SidebarExpanded
     end
 
     function Window:SetAnimations()
@@ -3428,7 +4112,7 @@ function Library:CreateWindow(Info)
             BackgroundColor3 = S.AccentColor,
             BackgroundTransparency = 1,
             LayoutOrder = #Window.Tabs_ + 1,
-            Size = UDim2.new(1, 0, 0, 36),
+            Size = UDim2.new(1, 0, 0, TouchRow(36)),
             Text = "",
             Parent = Tabs,
         })
@@ -3448,7 +4132,7 @@ function Library:CreateWindow(Info)
             BackgroundColor3 = S.AccentColor,
             BackgroundTransparency = 1,
             Position = UDim2.new(0, 0, 0.5, 0),
-            Size = UDim2.fromOffset(2, 20),
+            Size = UDim2.fromOffset(2, Library.IsMobile and 24 or 20),
             Parent = Button,
         })
         Pill(Indicator)
@@ -3457,7 +4141,7 @@ function Library:CreateWindow(Info)
         local IconHolder = New("Frame", {
             BackgroundTransparency = 1,
             Position = UDim2.fromOffset(14, 0),
-            Size = UDim2.fromOffset(15, 36),
+            Size = UDim2.fromOffset(15, TouchRow(36)),
             Parent = Button,
         })
         local TabIcon
@@ -3520,6 +4204,7 @@ function Library:CreateWindow(Info)
             TextWrapped = true,
         })
 
+        -- Touch stacks the two columns instead of splitting the width in half.
         local Left = New("ScrollingFrame", {
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
@@ -3528,21 +4213,21 @@ function Library:CreateWindow(Info)
             Position = UDim2.fromOffset(0, 0),
             ScrollBarThickness = 2,
             ScrollBarImageColor3 = S.OutlineColor,
-            Size = UDim2.new(0.5, -3, 1, 0),
+            Size = Library.IsMobile and UDim2.new(1, 0, 0.5, -3) or UDim2.new(0.5, -3, 1, 0),
             Parent = Container,
         })
         List(Left, 6)
 
         local Right = New("ScrollingFrame", {
-            AnchorPoint = Vector2.new(1, 0),
+            AnchorPoint = Vector2.new(Library.IsMobile and 0 or 1, 0),
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             CanvasSize = UDim2.fromOffset(0, 0),
             AutomaticCanvasSize = Enum.AutomaticSize.Y,
-            Position = UDim2.fromScale(1, 0),
+            Position = Library.IsMobile and UDim2.new(0, 0, 0.5, 3) or UDim2.fromScale(1, 0),
             ScrollBarThickness = 2,
             ScrollBarImageColor3 = S.OutlineColor,
-            Size = UDim2.new(0.5, -3, 1, 0),
+            Size = Library.IsMobile and UDim2.new(1, 0, 0.5, -3) or UDim2.new(0.5, -3, 1, 0),
             Parent = Container,
         })
         List(Right, 6)
@@ -3618,10 +4303,19 @@ function Library:CreateWindow(Info)
                 if Visible then
                     Offset = Warning.AbsoluteSize.Y + 6
                 end
-                Left.Position = UDim2.fromOffset(0, Offset)
-                Left.Size = UDim2.new(0.5, -3, 1, -Offset)
-                Right.Position = UDim2.new(1, 0, 0, Offset)
-                Right.Size = UDim2.new(0.5, -3, 1, -Offset)
+                if Library.IsMobile then
+                    -- Touch stacks the columns; keep that split instead of forcing the
+                    -- desktop side-by-side layout back on top of it.
+                    Left.Position = UDim2.fromOffset(0, Offset)
+                    Left.Size = UDim2.new(1, 0, 0.5, -Offset / 2 - 3)
+                    Right.Position = UDim2.new(0, 0, 0.5, Offset / 2 + 3)
+                    Right.Size = UDim2.new(1, 0, 0.5, -Offset / 2 - 3)
+                else
+                    Left.Position = UDim2.fromOffset(0, Offset)
+                    Left.Size = UDim2.new(0.5, -3, 1, -Offset)
+                    Right.Position = UDim2.new(1, 0, 0, Offset)
+                    Right.Size = UDim2.new(0.5, -3, 1, -Offset)
+                end
             end
 
             ApplyOffset()
@@ -3663,6 +4357,14 @@ function Library:CreateWindow(Info)
             if TabIcon and TabIcon:IsA("ImageLabel") then
                 TabIcon.ImageColor3 = S.AccentColor
             end
+            if ActiveTabLabel then
+                ActiveTabLabel.Text = tostring(Tab.Name or "")
+            end
+            -- Drawer model: choosing a tab gives the content the full width.
+            if Library.IsMobile and SidebarExpanded then
+                SidebarExpanded = false
+                ApplySidebar()
+            end
         end
 
         function Tab:Hide()
@@ -3680,6 +4382,19 @@ function Library:CreateWindow(Info)
 
         function Tab:SetVisible(Visible)
             Button.Visible = Visible ~= false
+            if not Button.Visible and Window.ActiveTab == Tab then
+                Tab:Hide()
+                local NextTab = nil
+                for _, Candidate in Window.Tabs_ do
+                    if Candidate ~= Tab and Candidate.Button and Candidate.Button.Visible then
+                        NextTab = Candidate
+                        break
+                    end
+                end
+                if NextTab then
+                    NextTab:Show()
+                end
+            end
         end
 
         Button.MouseButton1Click:Connect(function()
@@ -4138,14 +4853,31 @@ local function SerializeValue(Option)
         local Color = Option.Value
         return { __type = "Color3", R = Color.R, G = Color.G, B = Color.B }
     end
+    if typeof(Option.Value) == "table" then
+        local Copy = {}
+        for Key, Entry in Option.Value do
+            Copy[Key] = Entry
+        end
+        return Copy
+    end
     return Option.Value
 end
 
 local function DeserializeValue(Option, Value)
-    if Option.Type == "ColorPicker" and typeof(Value) == "table" and Value.__type == "Color3" then
-        return Color3.new(Value.R, Value.G, Value.B)
+    if Option.Type ~= "ColorPicker" then
+        return Value
     end
-    return Value
+    if typeof(Value) == "Color3" then
+        return Value
+    end
+    if typeof(Value) == "table" and Value.__type == "Color3" then
+        local R, G, B = tonumber(Value.R), tonumber(Value.G), tonumber(Value.B)
+        if R and G and B then
+            return Color3.new(R, G, B)
+        end
+        return Option.Value
+    end
+    return Option.Value
 end
 
 function Library:GetConfig()
@@ -4159,7 +4891,34 @@ function Library:GetConfig()
     return Data
 end
 
-function Library:ApplyConfig(Data)
+-- Config loads are silent by default; element callbacks run only when a caller
+-- opts in with fireCallbacks == true. Scripts that want one hook after any
+-- successful load register here instead of syncing every element by hand:
+-- Library:OnConfigLoaded(function(Data, FiredCallbacks) ... end).
+Library.ConfigLoadedHandlers = {}
+
+function Library:OnConfigLoaded(Func)
+    if typeof(Func) ~= "function" then
+        return { Disconnect = function() end }
+    end
+    table.insert(Library.ConfigLoadedHandlers, Func)
+    local Handle = {}
+    function Handle:Disconnect()
+        local Index = table.find(Library.ConfigLoadedHandlers, Func)
+        if Index then
+            table.remove(Library.ConfigLoadedHandlers, Index)
+        end
+    end
+    return Handle
+end
+
+local function FireConfigLoaded(Data, FiredCallbacks)
+    for _, Handler in ipairs(Library.ConfigLoadedHandlers) do
+        pcall(Handler, Data, FiredCallbacks)
+    end
+end
+
+function Library:ApplyConfig(Data, FireCallbacks)
     if typeof(Data) ~= "table" then
         return false
     end
@@ -4167,19 +4926,63 @@ function Library:ApplyConfig(Data)
     local SavedOptions = Data.Options or {}
     local SavedToggles = Data.Toggles or {}
 
+    -- Applies silently first. Callback/Changed fire only when
+    -- FireCallbacks == true and the value actually moved; OnConfigLoaded
+    -- handlers always run once at the end so a script can resync state
+    -- without a manual flag table.
+    local function SameValue(A, B)
+        if typeof(A) == "table" and typeof(B) == "table" then
+            for Key, Entry in A do
+                if B[Key] ~= Entry then
+                    return false
+                end
+            end
+            for Key in B do
+                if A[Key] == nil then
+                    return false
+                end
+            end
+            return true
+        end
+        return A == B
+    end
+
+    local Fired = 0
+
+    local function Apply(Option, Value)
+        if not Option or not Option.SetValue or Value == nil then
+            return
+        end
+        local Same = SameValue(Option.Value, Value)
+        Option:SetValue(Value, true)
+        if FireCallbacks ~= true or Same then
+            return
+        end
+        -- KeyPicker.Callback is the key string, not a state. Firing it on load
+        -- makes a KeyToggle wrapper flip its own switch (false) before the
+        -- Toggles pass applies the real state.
+        if Option.Type ~= "KeyPicker" then
+            SafeCallback(Option.Callback, Option.Value)
+        end
+        SafeCallback(Option.Changed, Option.Value)
+        Fired = Fired + 1
+    end
+
     for Index, Value in SavedOptions do
         local Option = Library.Options[Index]
-        if Option and Option.SetValue then
-            Option:SetValue(DeserializeValue(Option, Value), true)
+        if Option then
+            Apply(Option, DeserializeValue(Option, Value))
         end
     end
 
     for Index, Value in SavedToggles do
         local Option = Library.Toggles[Index]
-        if Option and Option.SetValue then
-            Option:SetValue(Value, true)
+        if Option then
+            Apply(Option, Value)
         end
     end
+
+    FireConfigLoaded(Data, Fired)
 
     return true
 end
@@ -4242,6 +5045,20 @@ local function AutoloadPath()
     return Library.ConfigFolder .. "/autoload.txt"
 end
 
+local NormalizeConfigName
+
+local function ConfigExists(Name)
+    Name = NormalizeConfigName(Name)
+    if not Name then
+        return false
+    end
+    if UseFileStorage() then
+        return isfile(ConfigPath(Name))
+    end
+    local Store = ConfigStore()
+    return Store ~= nil and Store[Name] ~= nil
+end
+
 local function EnsureConfigFolder()
     if UseFileStorage() then
         local Parts = Library.ConfigFolder:split("/")
@@ -4260,8 +5077,18 @@ end
 local RefreshConfigLists
 
 function Library:SaveConfig(Name)
-    Name = Name or "default"
     Library.LastConfigError = nil
+
+    local RawName = Name
+    Name = NormalizeConfigName(Name)
+    if not Name then
+        if RawName == nil then
+            Name = "default"
+        else
+            Library.LastConfigError = "invalid config name"
+            return false, Library.LastConfigError
+        end
+    end
 
     local Ok, Encoded = pcall(function()
         return HttpService:JSONEncode(Library:GetConfig())
@@ -4293,9 +5120,19 @@ function Library:SaveConfig(Name)
     return true
 end
 
-function Library:LoadConfig(Name)
-    Name = Name or "default"
+function Library:LoadConfig(Name, FireCallbacks)
     Library.LastConfigError = nil
+
+    local RawName = Name
+    Name = NormalizeConfigName(Name)
+    if not Name then
+        if RawName == nil then
+            Name = "default"
+        else
+            Library.LastConfigError = "invalid config name"
+            return false, Library.LastConfigError
+        end
+    end
 
     local Encoded
     if UseFileStorage() then
@@ -4327,7 +5164,7 @@ function Library:LoadConfig(Name)
         return false, Data
     end
 
-    return Library:ApplyConfig(Data)
+    return Library:ApplyConfig(Data, FireCallbacks)
 end
 
 function Library:ExportConfig()
@@ -4340,7 +5177,7 @@ function Library:ExportConfig()
     return nil
 end
 
-function Library:ImportConfig(Encoded)
+function Library:ImportConfig(Encoded, FireCallbacks)
     Library.LastConfigError = nil
     if typeof(Encoded) ~= "string" or Encoded == "" then
         Library.LastConfigError = "empty string"
@@ -4360,7 +5197,7 @@ function Library:ImportConfig(Encoded)
         return false, Library.LastConfigError
     end
 
-    return Library:ApplyConfig(Data)
+    return Library:ApplyConfig(Data, FireCallbacks)
 end
 
 function Library:ListConfigs()
@@ -4401,11 +5238,16 @@ RefreshConfigLists = function(Selected)
 end
 
 function Library:DeleteConfig(Name)
+    Name = NormalizeConfigName(Name)
     if not Name then
         Library.LastConfigError = "invalid config name"
         return false, Library.LastConfigError
     end
     Library.LastConfigError = nil
+
+    if Library:GetAutoload() == Name then
+        Library:ClearAutoload()
+    end
 
     if UseFileStorage() then
         local Ok, Err = pcall(delfile, ConfigPath(Name))
@@ -4428,9 +5270,12 @@ function Library:DeleteConfig(Name)
     return true
 end
 
-local function NormalizeConfigName(Name)
+function NormalizeConfigName(Name)
     Name = tostring(Name or ""):match("^%s*(.-)%s*$")
     if Name == "" or string.lower(Name) == "none" then
+        return nil
+    end
+    if Name:find("[/\\]") or Name:find("%.%.") then
         return nil
     end
     return Name
@@ -4467,7 +5312,7 @@ function Library:GetAutoload()
         local Ok, Content = pcall(readfile, AutoloadPath())
         if Ok and Content then
             local Name = NormalizeConfigName(Content)
-            if Name then
+            if Name and ConfigExists(Name) then
                 return Name
             end
         end
@@ -4475,7 +5320,10 @@ function Library:GetAutoload()
 
     local Store = AutoloadStore()
     if Store then
-        return NormalizeConfigName(Store[Library.ConfigFolder])
+        local Name = NormalizeConfigName(Store[Library.ConfigFolder])
+        if Name and ConfigExists(Name) then
+            return Name
+        end
     end
     return nil
 end
@@ -4494,12 +5342,12 @@ function Library:ClearAutoload()
     return true
 end
 
-function Library:LoadAutoloadConfig()
+function Library:LoadAutoloadConfig(FireCallbacks)
     local Name = Library:GetAutoload()
     if not Name or Name == "" then
         return false, "no autoload"
     end
-    return Library:LoadConfig(Name)
+    return Library:LoadConfig(Name, FireCallbacks)
 end
 
 --// unload \\--
@@ -4522,14 +5370,46 @@ function Library:Unload()
     end
     Library.UnloadSignals = {}
 
+    -- Config-load hooks are registered per build; clear them with the other
+    -- listeners so a re-init never fires a closure that points at dead elements.
+    Library.ConfigLoadedHandlers = {}
+
+    -- Keep the GUI roots (ScreenGui, notification layer, popup layer, tooltip,
+    -- cursor) so a later CreateWindow can reuse them instead of parenting to a
+    -- destroyed ScreenGui. Everything created per window or per element goes.
     pcall(function()
-        ScreenGui:Destroy()
+        Library:ClosePopup()
+    end)
+    pcall(function()
+        HideTooltip(nil)
+    end)
+    pcall(function()
+        for _, Child in ipairs(ScreenGui:GetChildren()) do
+            if not Child:GetAttribute("BoyfinityPersistent") then
+                Child:Destroy()
+            end
+        end
+        for _, Child in ipairs(NotifyStack:GetChildren()) do
+            if Child:IsA("GuiObject") then
+                Child:Destroy()
+            end
+        end
+    end)
+    Library.KeyInputBound = false
+    Library.RootSignalsBound = false
+    Library.CursorBound = false
+
+    -- Hides the custom crosshair as well; the holder survives Unload, so leaving it
+    -- visible would leave a cursor frozen at the last position.
+    pcall(function()
+        Library:SetCustomCursor(false)
     end)
 
-    Library.ShowCustomCursor = false
-    pcall(function()
-        UserInputService.MouseIconEnabled = true
-    end)
+    for Index, Option in Library.Options do
+        if Option.Type == "KeyPicker" and Option.CancelListening then
+            pcall(Option.CancelListening, Option)
+        end
+    end
 
     for Index in Library.Options do
         Library.Options[Index] = nil
@@ -4540,6 +5420,17 @@ function Library:Unload()
 
     Library.Tabs = {}
     Library.Registry = {}
+    Library.Dialogues = nil
+    Library.KeybindMenu = nil
+    Library.KeybindFrame = nil
+    Library.KeybindContainer = nil
+    Library.KeybindMenuContainer = nil
+    Library.Watermark = nil
+    Library.ScaleObject = nil
+    Library.Window = nil
+    Library.WindowVisible = true
+    Library.KeyPickerListening = false
+    Held = {}
 end
 
 --// color helpers \\--
@@ -4566,6 +5457,7 @@ local CursorHolder = New("Frame", {
     ZIndex = 999,
     Parent = ScreenGui,
 })
+CursorHolder:SetAttribute("BoyfinityPersistent", true)
 
 local CrossHolder = New("Frame", {
     AnchorPoint = Vector2.new(0.5, 0.5),
@@ -4660,7 +5552,9 @@ function Library:SetCustomCursor(Enabled)
     return Library.ShowCustomCursor
 end
 
-Library:GiveSignal(RunService.RenderStepped:Connect(function()
+-- Cursor movement is a root signal: Unload disconnects it, so it must be bindable
+-- again or the crosshair freezes at its last position after a re-initialise.
+local function MoveCursor()
     if not Library.ShowCustomCursor then
         return
     end
@@ -4673,7 +5567,17 @@ Library:GiveSignal(RunService.RenderStepped:Connect(function()
     end
     local Position = UserInputService:GetMouseLocation()
     CursorHolder.Position = UDim2.fromOffset(Position.X, Position.Y)
-end))
+end
+
+function Library.BindCursor()
+    if Library.CursorBound then
+        return
+    end
+    Library.CursorBound = true
+    Library:GiveSignal(RunService.RenderStepped:Connect(MoveCursor))
+end
+
+Library.BindCursor()
 
 --// misc surface \\--
 
@@ -4728,7 +5632,11 @@ function Library:SetDPIScale(Scale)
 end
 
 function Library:SetMenuKey(Key)
-    Library.MenuKey = tostring(Key or "RightShift")
+    local Name = tostring(Key or "")
+    if Name == "" or string.lower(Name) == "none" then
+        Name = "RightShift"
+    end
+    Library.MenuKey = Name
     return Library.MenuKey
 end
 
@@ -4736,10 +5644,18 @@ function Library:SetWindowVisible(Visible)
     Library.WindowVisible = Visible ~= false
     if not Library.WindowVisible then
         HideTooltip()
+        Library:ClosePopup()
     end
     local Window = Library.Window
     if Window and Window.MainFrame then
         Window.MainFrame.Visible = Library.WindowVisible
+    end
+    if Library.Dialogues then
+        for _, Dialog in Library.Dialogues do
+            if Dialog.Overlay then
+                Dialog.Overlay.Visible = Library.WindowVisible
+            end
+        end
     end
     return Library.WindowVisible
 end

@@ -13,7 +13,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local Boyfinity = {
-    Version = "2.0.0",
+    Version = "2.1.0",
     Library = Library,
     Options = Library.Options,
     Toggles = Library.Toggles,
@@ -548,8 +548,12 @@ function Boyfinity:ExportConfig()
     return Library:ExportConfig()
 end
 
-function Boyfinity:ImportConfig(Encoded)
-    return Library:ImportConfig(Encoded)
+function Boyfinity:ImportConfig(Encoded, FireCallbacks)
+    return Library:ImportConfig(Encoded, FireCallbacks)
+end
+
+function Boyfinity:OnConfigLoaded(Func)
+    return Library:OnConfigLoaded(Func)
 end
 
 function Boyfinity:ListConfigs()
@@ -576,8 +580,8 @@ function Boyfinity:ClearAutoload()
     return Library:ClearAutoload()
 end
 
-function Boyfinity:LoadAutoloadConfig()
-    return Library:LoadAutoloadConfig()
+function Boyfinity:LoadAutoloadConfig(FireCallbacks)
+    return Library:LoadAutoloadConfig(FireCallbacks)
 end
 
 function Boyfinity:Unload()
@@ -588,8 +592,8 @@ function Boyfinity:SaveConfig(Name)
     return Library:SaveConfig(Name)
 end
 
-function Boyfinity:LoadConfig(Name)
-    return Library:LoadConfig(Name)
+function Boyfinity:LoadConfig(Name, FireCallbacks)
+    return Library:LoadConfig(Name, FireCallbacks)
 end
 
 if getgenv then
